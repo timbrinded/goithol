@@ -1,3 +1,4 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	Briefcase,
@@ -93,25 +94,21 @@ function TimesheetRow({ timesheet }: { timesheet: AdminTimesheet }) {
 	);
 }
 
+const PAGE_SIZE = 20;
+
 function AdminTimesheetsPage() {
 	const { initialTimesheets } = Route.useLoaderData();
 	const [page, setPage] = useState(0);
-	const [timesheets, setTimesheets] = useState(initialTimesheets);
-	const [isLoading, setIsLoading] = useState(false);
-	const pageSize = 20;
 
-	const loadPage = async (newPage: number) => {
-		setIsLoading(true);
-		try {
-			const data = await getAllTimesheets({
-				data: { limit: pageSize, offset: newPage * pageSize },
-			});
-			setTimesheets(Array.isArray(data) ? data : []);
-			setPage(newPage);
-		} finally {
-			setIsLoading(false);
-		}
-	};
+	const { data: timesheets = [], isFetching } = useQuery({
+		queryKey: ["admin-timesheets", page],
+		queryFn: () =>
+			getAllTimesheets({
+				data: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+			}).then((data) => (Array.isArray(data) ? data : [])),
+		initialData: page === 0 ? initialTimesheets : undefined,
+		placeholderData: keepPreviousData,
+	});
 
 	return (
 		<div className="max-w-6xl mx-auto p-6">
@@ -150,20 +147,20 @@ function AdminTimesheetsPage() {
 					<div className="flex items-center justify-between mt-4">
 						<button
 							type="button"
-							onClick={() => loadPage(Math.max(0, page - 1))}
-							disabled={page === 0 || isLoading}
+							onClick={() => setPage((p) => Math.max(0, p - 1))}
+							disabled={page === 0 || isFetching}
 							className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
 						>
 							<ChevronLeft className="h-4 w-4" />
 							Previous
 						</button>
 						<span className="text-sm text-muted-foreground">
-							Page {page + 1}
+							Page {page + 1} {isFetching && "(loading...)"}
 						</span>
 						<button
 							type="button"
-							onClick={() => loadPage(page + 1)}
-							disabled={timesheets.length < pageSize || isLoading}
+							onClick={() => setPage((p) => p + 1)}
+							disabled={timesheets.length < PAGE_SIZE || isFetching}
 							className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
 						>
 							Next

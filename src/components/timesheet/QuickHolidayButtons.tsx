@@ -1,12 +1,6 @@
 import { CalendarDays, PlusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { EntryType } from "@/schemas/timesheet";
-
-interface TimesheetEntryData {
-	projectId: number | null;
-	days: number;
-	entryType: EntryType;
-}
+import type { TimesheetEntryData } from "./TimesheetForm";
 
 interface QuickHolidayButtonsProps {
 	onAddEntry: (entry: TimesheetEntryData) => void;

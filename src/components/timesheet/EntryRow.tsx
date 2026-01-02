@@ -4,12 +4,7 @@ import * as ShadcnSelect from "@/components/ui/select";
 import type { EntryType, Project } from "@/schemas/timesheet";
 import { DayInput } from "./DayInput";
 import { ProjectSelect } from "./ProjectSelect";
-
-interface TimesheetEntryData {
-	projectId: number | null;
-	days: number;
-	entryType: EntryType;
-}
+import type { TimesheetEntryData } from "./TimesheetForm";
 
 interface EntryRowProps {
 	entry: TimesheetEntryData;

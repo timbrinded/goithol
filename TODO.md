@@ -15,7 +15,7 @@
 | Prevent duplicate submissions  | DONE   | Client + server validation               |
 | Entry types (work/holiday/sick)| DONE   | Color-coded with icons                   |
 | Future week submissions        | DONE   | Configurable via admin settings          |
-| Edit/delete past submissions   | TODO   | Not implemented                          |
+| Edit/delete past submissions   | DONE   | From history page with confirmation      |
 
 ---
 
@@ -51,7 +51,7 @@
 
 ## Backlog
 
-- [ ] Edit/delete past submissions
+- [x] Edit/delete past submissions
 - [ ] Slack integration for bulk reminders
 - [ ] Clerk webhook sync for admin status
 

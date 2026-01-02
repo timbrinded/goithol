@@ -1,3 +1,4 @@
+import { useQueries } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Filter, Grid3X3, User } from "lucide-react";
 import { useState } from "react";
@@ -289,6 +290,14 @@ function MatrixTable({
 	);
 }
 
+const EMPTY_MATRIX = {
+	users: [],
+	projects: [],
+	matrix: {},
+	userTotals: {},
+	projectTotals: {},
+};
+
 function ReportsPage() {
 	const {
 		initialUserTotals,
@@ -298,36 +307,38 @@ function ReportsPage() {
 	} = Route.useLoaderData();
 
 	const [tab, setTab] = useState<ViewTab>("matrix");
-	const [dateRange, setDateRange] = useState<DateRange>(defaultDateRange);
-	const [isLoading, setIsLoading] = useState(false);
+	// Form input state (not yet applied)
+	const [inputDates, setInputDates] = useState<DateRange>(defaultDateRange);
+	// Applied filter state (triggers queries)
+	const [appliedDates, setAppliedDates] = useState<DateRange>(defaultDateRange);
 
-	const [userTotals, setUserTotals] = useState(initialUserTotals);
-	const [projectStats, setProjectStats] = useState(initialProjectStats);
-	const [matrixData, setMatrixData] = useState(initialMatrixData);
+	const [userTotalsQuery, projectStatsQuery, matrixQuery] = useQueries({
+		queries: [
+			{
+				queryKey: ["admin-reports", "users", appliedDates],
+				queryFn: () => getUserTotals({ data: appliedDates }).then((d) => d ?? []),
+				initialData: initialUserTotals,
+			},
+			{
+				queryKey: ["admin-reports", "projects", appliedDates],
+				queryFn: () => getProjectStats({ data: appliedDates }).then((d) => d ?? []),
+				initialData: initialProjectStats,
+			},
+			{
+				queryKey: ["admin-reports", "matrix", appliedDates],
+				queryFn: () => getTimesheetMatrix({ data: appliedDates }).then((d) => d ?? EMPTY_MATRIX),
+				initialData: initialMatrixData,
+			},
+		],
+	});
 
-	const handleApplyFilter = async () => {
-		setIsLoading(true);
-		try {
-			const [newUserTotals, newProjectStats, newMatrixData] = await Promise.all([
-				getUserTotals({ data: dateRange }),
-				getProjectStats({ data: dateRange }),
-				getTimesheetMatrix({ data: dateRange }),
-			]);
+	const userTotals = userTotalsQuery.data ?? [];
+	const projectStats = projectStatsQuery.data ?? [];
+	const matrixData = matrixQuery.data ?? EMPTY_MATRIX;
+	const isLoading = userTotalsQuery.isFetching || projectStatsQuery.isFetching || matrixQuery.isFetching;
 
-			setUserTotals(newUserTotals ?? []);
-			setProjectStats(newProjectStats ?? []);
-			setMatrixData(
-				newMatrixData ?? {
-					users: [],
-					projects: [],
-					matrix: {},
-					userTotals: {},
-					projectTotals: {},
-				},
-			);
-		} finally {
-			setIsLoading(false);
-		}
+	const handleApplyFilter = () => {
+		setAppliedDates(inputDates);
 	};
 
 	return (
@@ -347,9 +358,9 @@ function ReportsPage() {
 						<Input
 							id="startDate"
 							type="date"
-							value={dateRange.startDate}
+							value={inputDates.startDate}
 							onChange={(e) =>
-								setDateRange((prev) => ({ ...prev, startDate: e.target.value }))
+								setInputDates((prev) => ({ ...prev, startDate: e.target.value }))
 							}
 							className="w-40"
 						/>
@@ -359,9 +370,9 @@ function ReportsPage() {
 						<Input
 							id="endDate"
 							type="date"
-							value={dateRange.endDate}
+							value={inputDates.endDate}
 							onChange={(e) =>
-								setDateRange((prev) => ({ ...prev, endDate: e.target.value }))
+								setInputDates((prev) => ({ ...prev, endDate: e.target.value }))
 							}
 							className="w-40"
 						/>

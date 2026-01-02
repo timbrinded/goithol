@@ -295,3 +295,116 @@ export const getCurrentWeekStart = createServerFn({ method: "GET" }).handler(
 		return toISODateString(getMonday(new Date()));
 	},
 );
+
+/**
+ * Delete a timesheet by ID.
+ * Users can only delete their own timesheets.
+ */
+export const deleteTimesheet = createServerFn({ method: "POST" })
+	.inputValidator((data: unknown) => {
+		const parsed = data as { timesheetId: number };
+		if (typeof parsed.timesheetId !== "number") {
+			throw new Error("Invalid timesheet ID");
+		}
+		return parsed;
+	})
+	.handler(async ({ data }): Promise<{ success: boolean }> => {
+		const request = getRequest();
+		const user = requireAuth(await verifyAuth(request));
+
+		const db = getDb();
+
+		// Verify ownership
+		const timesheet = db
+			.query("SELECT user_id FROM timesheets WHERE id = ?")
+			.get(data.timesheetId) as { user_id: string } | null;
+
+		if (!timesheet) {
+			throw new Response("Timesheet not found", { status: 404 });
+		}
+
+		if (timesheet.user_id !== user.userId) {
+			throw new Response("Not authorized to delete this timesheet", {
+				status: 403,
+			});
+		}
+
+		// Delete entries first (CASCADE should handle this, but be explicit)
+		db.run("DELETE FROM timesheet_entries WHERE timesheet_id = ?", [
+			data.timesheetId,
+		]);
+
+		// Delete the timesheet
+		db.run("DELETE FROM timesheets WHERE id = ?", [data.timesheetId]);
+
+		return { success: true };
+	});
+
+/**
+ * Update a timesheet's entries.
+ * Users can only update their own timesheets.
+ * Replaces all existing entries with the new ones.
+ */
+export const updateTimesheet = createServerFn({ method: "POST" })
+	.inputValidator((data: unknown) => {
+		const parsed = data as {
+			timesheetId: number;
+			entries: Array<{
+				projectId: number | null;
+				days: number;
+				entryType: "work" | "holiday" | "sick";
+			}>;
+		};
+		if (typeof parsed.timesheetId !== "number" || !Array.isArray(parsed.entries)) {
+			throw new Error("Invalid data");
+		}
+		return parsed;
+	})
+	.handler(async ({ data }): Promise<{ success: boolean }> => {
+		const request = getRequest();
+		const user = requireAuth(await verifyAuth(request));
+
+		const db = getDb();
+
+		// Verify ownership
+		const timesheet = db
+			.query("SELECT user_id FROM timesheets WHERE id = ?")
+			.get(data.timesheetId) as { user_id: string } | null;
+
+		if (!timesheet) {
+			throw new Response("Timesheet not found", { status: 404 });
+		}
+
+		if (timesheet.user_id !== user.userId) {
+			throw new Response("Not authorized to update this timesheet", {
+				status: 403,
+			});
+		}
+
+		// Validate total days = 5
+		const totalDays = data.entries.reduce((sum, entry) => sum + entry.days, 0);
+		if (Math.abs(totalDays - 5) > 0.001) {
+			throw new Response("Total days must equal 5", { status: 400 });
+		}
+
+		// Delete existing entries
+		db.run("DELETE FROM timesheet_entries WHERE timesheet_id = ?", [
+			data.timesheetId,
+		]);
+
+		// Insert new entries
+		for (const entry of data.entries) {
+			db.run(
+				"INSERT INTO timesheet_entries (timesheet_id, project_id, days, entry_type) VALUES (?, ?, ?, ?)",
+				[data.timesheetId, entry.projectId, entry.days, entry.entryType],
+			);
+		}
+
+		// Update total_days on timesheet
+		db.run("UPDATE timesheets SET total_days = ? WHERE id = ?", [
+			totalDays,
+			data.timesheetId,
+		]);
+
+		return { success: true };
+	});
