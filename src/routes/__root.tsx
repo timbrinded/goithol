@@ -1,6 +1,6 @@
-import { QueryErrorResetBoundary } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
 import { TanStackDevtools } from "@tanstack/react-devtools";
+import type { QueryClient } from "@tanstack/react-query";
+import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
 	HeadContent,
@@ -57,10 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<ErrorBoundary
 								onReset={reset}
 								fallbackRender={({ error, resetErrorBoundary }) => (
-									<ErrorFallback
-										error={error}
-										onRetry={resetErrorBoundary}
-									/>
+									<ErrorFallback error={error} onRetry={resetErrorBoundary} />
 								)}
 							>
 								{children}

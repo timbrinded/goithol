@@ -1,15 +1,27 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	AlertTriangle,
 	Briefcase,
 	Calendar,
-	Loader2,
+	Settings,
 	Users,
 } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { getDashboardStats } from "@/server/admin";
+import { getFutureWeeksAllowed, setSetting, SETTINGS } from "@/server/settings";
 
 export const Route = createFileRoute("/admin/")({
+	loader: async () => {
+		const [stats, futureWeeksAllowed] = await Promise.all([
+			getDashboardStats(),
+			getFutureWeeksAllowed(),
+		]);
+		return { stats, futureWeeksAllowed };
+	},
 	component: AdminDashboard,
 });
 
@@ -37,19 +49,76 @@ function StatCard({
 	);
 }
 
-function AdminDashboard() {
-	const { data: stats, isLoading } = useQuery({
-		queryKey: ["adminDashboardStats"],
-		queryFn: () => getDashboardStats(),
+function SettingsCard({
+	initialFutureWeeks,
+}: {
+	initialFutureWeeks: number;
+}) {
+	const [futureWeeks, setFutureWeeks] = useState(initialFutureWeeks);
+	const [saved, setSaved] = useState(false);
+	const queryClient = useQueryClient();
+
+	const mutation = useMutation({
+		mutationFn: async (value: number) => {
+			await setSetting({
+				data: { key: SETTINGS.FUTURE_WEEKS_ALLOWED, value: String(value) },
+			});
+		},
+		onSuccess: () => {
+			setSaved(true);
+			queryClient.invalidateQueries({ queryKey: ["settings"] });
+			setTimeout(() => setSaved(false), 2000);
+		},
 	});
 
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+	const handleSave = () => {
+		mutation.mutate(futureWeeks);
+	};
+
+	return (
+		<div className="border rounded-lg p-6 bg-card">
+			<div className="flex items-center gap-2 mb-4">
+				<Settings className="h-5 w-5" />
+				<h2 className="text-xl font-semibold">Settings</h2>
 			</div>
-		);
-	}
+
+			<div className="space-y-4">
+				<div className="flex items-center gap-4">
+					<div className="flex-1">
+						<Label htmlFor="futureWeeks">Future weeks allowed</Label>
+						<p className="text-sm text-muted-foreground">
+							How many weeks ahead users can submit timesheets (0 = current week
+							only)
+						</p>
+					</div>
+					<div className="flex items-center gap-2">
+						<Input
+							id="futureWeeks"
+							type="number"
+							min={0}
+							max={4}
+							value={futureWeeks}
+							onChange={(e) =>
+								setFutureWeeks(Number.parseInt(e.target.value, 10) || 0)
+							}
+							className="w-20"
+						/>
+						<Button
+							onClick={handleSave}
+							disabled={mutation.isPending || futureWeeks === initialFutureWeeks}
+							size="sm"
+						>
+							{mutation.isPending ? "Saving..." : saved ? "Saved!" : "Save"}
+						</Button>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+function AdminDashboard() {
+	const { stats, futureWeeksAllowed } = Route.useLoaderData();
 
 	return (
 		<div className="max-w-6xl mx-auto p-6">
@@ -108,12 +177,9 @@ function AdminDashboard() {
 				</div>
 			)}
 
-			{/* Quick Links */}
-			<div className="mt-8 text-sm text-muted-foreground">
-				<p>
-					More admin features coming soon: View all timesheets, missing
-					submissions panel, user management, and CSV export.
-				</p>
+			{/* Settings */}
+			<div className="mt-8">
+				<SettingsCard initialFutureWeeks={futureWeeksAllowed} />
 			</div>
 		</div>
 	);

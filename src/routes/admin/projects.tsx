@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, Loader2, Pencil, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
@@ -11,6 +11,10 @@ import {
 } from "@/server/projects";
 
 export const Route = createFileRoute("/admin/projects")({
+	loader: async () => {
+		const projects = await getAllProjects();
+		return { projects: Array.isArray(projects) ? projects : [] };
+	},
 	component: AdminProjectsPage,
 });
 
@@ -175,16 +179,10 @@ function ProjectForm({
 
 function AdminProjectsPage() {
 	const queryClient = useQueryClient();
+	const { projects } = Route.useLoaderData();
 	const [editingProject, setEditingProject] = useState<EditingProject | null>(
 		null,
 	);
-
-	// Use select to ensure array
-	const { data: projects = [], isLoading } = useQuery({
-		queryKey: ["allProjects"],
-		queryFn: () => getAllProjects(),
-		select: (data) => (Array.isArray(data) ? data : []),
-	});
 
 	const createMutation = useMutation({
 		mutationFn: (data: { name: string; code: string }) =>
@@ -236,19 +234,11 @@ function AdminProjectsPage() {
 		}
 	};
 
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
-	}
-
 	const activeProjects = projects.filter((p) => p.isActive);
 	const inactiveProjects = projects.filter((p) => !p.isActive);
 
 	return (
-		<div>
+		<div className="max-w-6xl mx-auto p-6">
 			<div className="flex items-center justify-between mb-6">
 				<div>
 					<h1 className="text-2xl font-bold">Projects</h1>

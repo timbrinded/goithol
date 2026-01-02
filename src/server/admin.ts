@@ -349,6 +349,210 @@ export const setUserAdmin = createServerFn({ method: "POST" })
 	});
 
 /**
+ * Get user totals by date range (admin only).
+ */
+export const getUserTotals = createServerFn({ method: "GET" })
+	.inputValidator((data: unknown) => {
+		if (data === undefined || data === null) return {};
+		return DateFilterSchema.parse(data);
+	})
+	.handler(
+		async ({
+			data,
+		}): Promise<
+			Array<{
+				userId: string;
+				email: string;
+				firstName: string | null;
+				lastName: string | null;
+				totalDays: number;
+				timesheetCount: number;
+			}>
+		> => {
+			const request = getRequest();
+			requireAdmin(await verifyAuth(request));
+
+			const db = getDb();
+
+			let query = `
+			SELECT u.id as userId, u.email, u.first_name as firstName,
+			       u.last_name as lastName,
+			       COALESCE(SUM(e.days), 0) as totalDays,
+			       COUNT(DISTINCT t.id) as timesheetCount
+			FROM users u
+			LEFT JOIN timesheets t ON u.id = t.user_id
+			LEFT JOIN timesheet_entries e ON t.id = e.timesheet_id
+		`;
+			const params: (string | number)[] = [];
+			const conditions: string[] = [];
+
+			if (data?.startDate) {
+				conditions.push("(t.week_start >= ? OR t.week_start IS NULL)");
+				params.push(data.startDate);
+			}
+			if (data?.endDate) {
+				conditions.push("(t.week_start <= ? OR t.week_start IS NULL)");
+				params.push(data.endDate);
+			}
+
+			if (conditions.length > 0) {
+				query += ` WHERE ${conditions.join(" AND ")}`;
+			}
+
+			query += " GROUP BY u.id ORDER BY totalDays DESC, u.last_name, u.first_name";
+
+			return db.query(query).all(...params) as Array<{
+				userId: string;
+				email: string;
+				firstName: string | null;
+				lastName: string | null;
+				totalDays: number;
+				timesheetCount: number;
+			}>;
+		},
+	);
+
+/**
+ * Get user-by-project matrix data (admin only).
+ * Returns structured data for a matrix view.
+ */
+export const getTimesheetMatrix = createServerFn({ method: "GET" })
+	.inputValidator((data: unknown) => {
+		if (data === undefined || data === null) return {};
+		return DateFilterSchema.parse(data);
+	})
+	.handler(
+		async ({
+			data,
+		}): Promise<{
+			users: Array<{
+				id: string;
+				email: string;
+				firstName: string | null;
+				lastName: string | null;
+			}>;
+			projects: Array<{
+				id: number;
+				name: string;
+				code: string;
+			}>;
+			matrix: Record<string, Record<number, number>>;
+			userTotals: Record<string, number>;
+			projectTotals: Record<number, number>;
+		}> => {
+			const request = getRequest();
+			requireAdmin(await verifyAuth(request));
+
+			const db = getDb();
+
+			// Get users who have submitted timesheets in range
+			let usersQuery = `
+			SELECT DISTINCT u.id, u.email, u.first_name as firstName, u.last_name as lastName
+			FROM users u
+			JOIN timesheets t ON u.id = t.user_id
+		`;
+			const usersParams: (string | number)[] = [];
+			const usersConditions: string[] = [];
+
+			if (data?.startDate) {
+				usersConditions.push("t.week_start >= ?");
+				usersParams.push(data.startDate);
+			}
+			if (data?.endDate) {
+				usersConditions.push("t.week_start <= ?");
+				usersParams.push(data.endDate);
+			}
+
+			if (usersConditions.length > 0) {
+				usersQuery += ` WHERE ${usersConditions.join(" AND ")}`;
+			}
+			usersQuery += " ORDER BY u.last_name, u.first_name";
+
+			const users = db.query(usersQuery).all(...usersParams) as Array<{
+				id: string;
+				email: string;
+				firstName: string | null;
+				lastName: string | null;
+			}>;
+
+			// Get projects that have been used in range
+			let projectsQuery = `
+			SELECT DISTINCT p.id, p.name, p.code
+			FROM projects p
+			JOIN timesheet_entries e ON p.id = e.project_id
+			JOIN timesheets t ON e.timesheet_id = t.id
+		`;
+			const projectsParams: (string | number)[] = [];
+			const projectsConditions: string[] = [];
+
+			if (data?.startDate) {
+				projectsConditions.push("t.week_start >= ?");
+				projectsParams.push(data.startDate);
+			}
+			if (data?.endDate) {
+				projectsConditions.push("t.week_start <= ?");
+				projectsParams.push(data.endDate);
+			}
+
+			if (projectsConditions.length > 0) {
+				projectsQuery += ` WHERE ${projectsConditions.join(" AND ")}`;
+			}
+			projectsQuery += " ORDER BY p.name";
+
+			const projects = db.query(projectsQuery).all(...projectsParams) as Array<{
+				id: number;
+				name: string;
+				code: string;
+			}>;
+
+			// Get the matrix data: days per user per project
+			let matrixQuery = `
+			SELECT t.user_id as userId, e.project_id as projectId, SUM(e.days) as totalDays
+			FROM timesheet_entries e
+			JOIN timesheets t ON e.timesheet_id = t.id
+		`;
+			const matrixParams: (string | number)[] = [];
+			const matrixConditions: string[] = ["e.project_id IS NOT NULL"];
+
+			if (data?.startDate) {
+				matrixConditions.push("t.week_start >= ?");
+				matrixParams.push(data.startDate);
+			}
+			if (data?.endDate) {
+				matrixConditions.push("t.week_start <= ?");
+				matrixParams.push(data.endDate);
+			}
+
+			matrixQuery += ` WHERE ${matrixConditions.join(" AND ")}`;
+			matrixQuery += " GROUP BY t.user_id, e.project_id";
+
+			const matrixData = db.query(matrixQuery).all(...matrixParams) as Array<{
+				userId: string;
+				projectId: number;
+				totalDays: number;
+			}>;
+
+			// Build matrix object: { userId: { projectId: days } }
+			const matrix: Record<string, Record<number, number>> = {};
+			const userTotals: Record<string, number> = {};
+			const projectTotals: Record<number, number> = {};
+
+			for (const row of matrixData) {
+				if (!matrix[row.userId]) {
+					matrix[row.userId] = {};
+				}
+				matrix[row.userId][row.projectId] = row.totalDays;
+
+				userTotals[row.userId] = (userTotals[row.userId] ?? 0) + row.totalDays;
+				projectTotals[row.projectId] =
+					(projectTotals[row.projectId] ?? 0) + row.totalDays;
+			}
+
+			return { users, projects, matrix, userTotals, projectTotals };
+		},
+	);
+
+/**
  * Get dashboard summary stats (admin only).
  */
 export const getDashboardStats = createServerFn({ method: "GET" }).handler(

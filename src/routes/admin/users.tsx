@@ -1,21 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, Shield, ShieldOff, User } from "lucide-react";
+import { Shield, ShieldOff, User } from "lucide-react";
 import { getAllUsers, setUserAdmin } from "@/server/admin";
 
 export const Route = createFileRoute("/admin/users")({
+	loader: async () => {
+		const users = await getAllUsers();
+		return { users: Array.isArray(users) ? users : [] };
+	},
 	component: AdminUsersPage,
 });
 
 function AdminUsersPage() {
 	const queryClient = useQueryClient();
-
-	// Use select to ensure array
-	const { data: users = [], isLoading } = useQuery({
-		queryKey: ["allUsers"],
-		queryFn: () => getAllUsers(),
-		select: (data) => (Array.isArray(data) ? data : []),
-	});
+	const { users } = Route.useLoaderData();
 
 	const toggleAdminMutation = useMutation({
 		mutationFn: (data: { userId: string; isAdmin: boolean }) =>
@@ -25,19 +23,11 @@ function AdminUsersPage() {
 		},
 	});
 
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
-	}
-
 	const adminUsers = users.filter((u) => u.isAdmin);
 	const regularUsers = users.filter((u) => !u.isAdmin);
 
 	return (
-		<div>
+		<div className="max-w-6xl mx-auto p-6">
 			<div className="mb-6">
 				<h1 className="text-2xl font-bold">User Management</h1>
 				<p className="text-muted-foreground">

@@ -1,10 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Loader2, Mail, UserX } from "lucide-react";
+import { AlertTriangle, Mail, UserX } from "lucide-react";
 import { getMissingTimesheets } from "@/server/admin";
 import { getCurrentWeekStart } from "@/server/timesheets";
 
 export const Route = createFileRoute("/admin/missing")({
+	loader: async () => {
+		const weekStart = await getCurrentWeekStart();
+		const users = weekStart
+			? await getMissingTimesheets({ data: { weekStart } })
+			: [];
+		return {
+			weekStart: weekStart ?? new Date().toISOString().split("T")[0],
+			users: Array.isArray(users) ? users : [],
+		};
+	},
 	component: MissingTimesheetsPage,
 });
 
@@ -17,32 +26,10 @@ function formatWeekRange(weekStart: string): string {
 }
 
 function MissingTimesheetsPage() {
-	const { data: weekStart } = useQuery({
-		queryKey: ["currentWeekStart"],
-		queryFn: () => getCurrentWeekStart(),
-	});
-
-	// Use select to ensure array
-	const { data: users = [], isLoading } = useQuery({
-		queryKey: ["missingTimesheets", weekStart],
-		queryFn: () =>
-			weekStart
-				? getMissingTimesheets({ data: { weekStart } })
-				: Promise.resolve([]),
-		select: (data) => (Array.isArray(data) ? data : []),
-		enabled: !!weekStart,
-	});
-
-	if (isLoading || !weekStart) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
-	}
+	const { weekStart, users } = Route.useLoaderData();
 
 	return (
-		<div>
+		<div className="max-w-6xl mx-auto p-6">
 			<div className="mb-6">
 				<h1 className="text-2xl font-bold">Missing Timesheets</h1>
 				<p className="text-muted-foreground">

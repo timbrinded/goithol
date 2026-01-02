@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { Clock, History, Home, Menu, Settings, X } from "lucide-react";
+import { Clock, History, Home, Menu, X } from "lucide-react";
 import { useState } from "react";
 import ClerkHeader from "../integrations/clerk/header-user.tsx";
+import { AdminNavLink } from "./AdminNavLink";
 
 export default function Header() {
 	const [isOpen, setIsOpen] = useState(false);
@@ -84,18 +85,7 @@ export default function Header() {
 						<span className="font-medium">My History</span>
 					</Link>
 
-					<Link
-						to="/admin"
-						onClick={() => setIsOpen(false)}
-						className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-800 transition-colors mb-2"
-						activeProps={{
-							className:
-								"flex items-center gap-3 p-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 transition-colors mb-2",
-						}}
-					>
-						<Settings size={20} />
-						<span className="font-medium">Admin</span>
-					</Link>
+					<AdminNavLink onNavigate={() => setIsOpen(false)} />
 				</nav>
 
 				<div className="p-4 border-t border-gray-700 bg-gray-800 flex flex-col gap-2">

@@ -3,9 +3,28 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CalendarCheck, Clock, Loader2, Users } from "lucide-react";
 import { useEffect } from "react";
 
+const IS_DEV = import.meta.env.DEV;
+const DEV_AUTH_BYPASS = import.meta.env.VITE_DEV_AUTH_BYPASS === "true";
+
 export const Route = createFileRoute("/")({ component: LandingPage });
 
-function LandingPage() {
+// Separate component for dev mode - no Clerk hooks
+function DevModeLanding() {
+	const navigate = useNavigate();
+
+	useEffect(() => {
+		navigate({ to: "/timesheet" });
+	}, [navigate]);
+
+	return (
+		<div className="min-h-screen flex items-center justify-center">
+			<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+		</div>
+	);
+}
+
+// Production component - uses Clerk
+function ProductionLanding() {
 	const { isLoaded, isSignedIn } = useUser();
 	const navigate = useNavigate();
 
@@ -88,4 +107,13 @@ function LandingPage() {
 			</div>
 		</div>
 	);
+}
+
+function LandingPage() {
+	// In dev bypass mode, use component without Clerk hooks
+	if (IS_DEV && DEV_AUTH_BYPASS) {
+		return <DevModeLanding />;
+	}
+
+	return <ProductionLanding />;
 }

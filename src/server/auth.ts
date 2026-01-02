@@ -1,4 +1,8 @@
 import { createClerkClient } from "@clerk/backend";
+import { redirect } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { getDevUser, isDevAuthEnabled } from "./dev-auth";
 
 /**
  * Authenticated user information extracted from Clerk session.
@@ -27,8 +31,18 @@ function getClerkClient() {
 /**
  * Verify the authentication status of a request.
  * Returns the authenticated user or null if not authenticated.
+ * In dev mode with VITE_DEV_AUTH_BYPASS=true, returns mock user.
  */
 export async function verifyAuth(request: Request): Promise<AuthUser | null> {
+	// DEV MODE CHECK - compile-time disabled in production
+	if (isDevAuthEnabled()) {
+		const devUser = getDevUser();
+		if (devUser) {
+			console.log("[DEV AUTH] Using mock user:", devUser.email);
+			return devUser;
+		}
+	}
+
 	const clerk = getClerkClient();
 
 	try {
@@ -102,3 +116,19 @@ export async function getAdminUser(request: Request): Promise<AuthUser> {
 	const user = await verifyAuth(request);
 	return requireAdmin(user);
 }
+
+/**
+ * Server function to get current user for route loaders.
+ * Returns user data or throws redirect to home if not authenticated.
+ * This is lightweight (no DB sync) for use in beforeLoad hooks.
+ */
+export const getCurrentUser = createServerFn({ method: "GET" }).handler(
+	async (): Promise<AuthUser> => {
+		const request = getRequest();
+		const user = await verifyAuth(request);
+		if (!user) {
+			throw redirect({ to: "/" });
+		}
+		return user;
+	},
+);

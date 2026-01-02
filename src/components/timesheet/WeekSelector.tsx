@@ -5,6 +5,7 @@ interface WeekSelectorProps {
 	weekStart: string; // ISO date string (YYYY-MM-DD)
 	onChange: (weekStart: string) => void;
 	disabled?: boolean;
+	futureWeeksAllowed?: number; // How many weeks ahead are allowed (default 0)
 }
 
 /**
@@ -53,11 +54,19 @@ export function WeekSelector({
 	weekStart,
 	onChange,
 	disabled,
+	futureWeeksAllowed = 0,
 }: WeekSelectorProps) {
 	const currentMonday = getMonday(new Date());
 	const selectedDate = new Date(weekStart);
 	const isCurrentWeek = toISODateString(currentMonday) === weekStart;
+
+	// Calculate max allowed week
+	const maxAllowedMonday = new Date(currentMonday);
+	maxAllowedMonday.setDate(maxAllowedMonday.getDate() + futureWeeksAllowed * 7);
+
 	const isFutureWeek = selectedDate > currentMonday;
+	const isBeyondLimit = selectedDate > maxAllowedMonday;
+	const canGoForward = selectedDate < maxAllowedMonday;
 
 	const goToPreviousWeek = () => {
 		const prev = new Date(weekStart);
@@ -95,10 +104,11 @@ export function WeekSelector({
 				{isCurrentWeek && (
 					<span className="text-sm text-muted-foreground">Current week</span>
 				)}
-				{isFutureWeek && (
-					<span className="text-sm text-yellow-600">
-						Future week - cannot submit
-					</span>
+				{isFutureWeek && !isBeyondLimit && (
+					<span className="text-sm text-blue-600">Future week</span>
+				)}
+				{isBeyondLimit && (
+					<span className="text-sm text-yellow-600">Beyond allowed range</span>
 				)}
 			</div>
 
@@ -107,7 +117,7 @@ export function WeekSelector({
 				variant="outline"
 				size="icon"
 				onClick={goToNextWeek}
-				disabled={disabled || isFutureWeek}
+				disabled={disabled || !canGoForward}
 				aria-label="Next week"
 			>
 				<ChevronRight className="h-4 w-4" />

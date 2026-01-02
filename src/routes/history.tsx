@@ -1,17 +1,34 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	Briefcase,
 	Calendar,
 	CalendarDays,
-	Loader2,
 	ThermometerSun,
 } from "lucide-react";
 import type { EntryType, TimesheetWithEntries } from "@/schemas/timesheet";
+import { getCurrentUser } from "@/server/auth";
 import { getUserTimesheets } from "@/server/timesheets";
 import { syncCurrentUser } from "@/server/users";
 
 export const Route = createFileRoute("/history")({
+	// Auth check - runs first, redirects if not authenticated
+	beforeLoad: async () => {
+		const user = await getCurrentUser();
+		return { user };
+	},
+
+	// Data fetching
+	loader: async () => {
+		const timesheets = await getUserTimesheets();
+
+		// Sync user to DB in background (fire-and-forget)
+		syncCurrentUser();
+
+		return {
+			timesheets: Array.isArray(timesheets) ? timesheets : [],
+		};
+	},
+
 	component: HistoryPage,
 });
 
@@ -103,29 +120,8 @@ function TimesheetCard({ timesheet }: { timesheet: TimesheetWithEntries }) {
 }
 
 function HistoryPage() {
-	// Sync user on first load - errors thrown to boundary automatically
-	const { data: user, isLoading: userLoading } = useQuery({
-		queryKey: ["currentUser"],
-		queryFn: () => syncCurrentUser(),
-	});
-
-	// Get user's timesheets - use select to ensure array
-	const { data: timesheets = [], isLoading: timesheetsLoading } = useQuery({
-		queryKey: ["userTimesheets"],
-		queryFn: () => getUserTimesheets(),
-		select: (data) => (Array.isArray(data) ? data : []),
-		enabled: !!user,
-	});
-
-	const isLoading = userLoading || timesheetsLoading;
-
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
-	}
+	// Data already loaded by route loader - no waiting!
+	const { timesheets } = Route.useLoaderData();
 
 	return (
 		<div className="max-w-4xl mx-auto p-6">

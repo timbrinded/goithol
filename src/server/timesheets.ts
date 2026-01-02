@@ -145,7 +145,8 @@ export const getTimesheetByWeek = createServerFn({ method: "GET" })
 
 /**
  * Submit a new timesheet.
- * Validates that total days = 5 and prevents duplicate submissions.
+ * Validates that total days = 5, prevents duplicate submissions,
+ * and ensures week is within allowed future window.
  */
 export const submitTimesheet = createServerFn({ method: "POST" })
 	.inputValidator((data: unknown) => TimesheetSubmissionSchema.parse(data))
@@ -155,6 +156,28 @@ export const submitTimesheet = createServerFn({ method: "POST" })
 			const user = requireAuth(await verifyAuth(request));
 
 			const db = getDb();
+
+			// Validate future week is within allowed window
+			const futureWeeksSetting = db
+				.query("SELECT value FROM settings WHERE key = ?")
+				.get("future_weeks_allowed") as { value: string } | null;
+			const futureWeeksAllowed = futureWeeksSetting?.value
+				? Number.parseInt(futureWeeksSetting.value, 10)
+				: 1;
+
+			const currentMonday = getMonday(new Date());
+			const maxAllowedMonday = new Date(currentMonday);
+			maxAllowedMonday.setDate(
+				maxAllowedMonday.getDate() + futureWeeksAllowed * 7,
+			);
+
+			const submittedWeek = new Date(data.weekStart);
+			if (submittedWeek > maxAllowedMonday) {
+				throw new Response(
+					`Cannot submit timesheet more than ${futureWeeksAllowed} week(s) in advance`,
+					{ status: 400 },
+				);
+			}
 
 			// Check for existing submission
 			const existing = db

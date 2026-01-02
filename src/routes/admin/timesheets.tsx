@@ -1,11 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	Briefcase,
 	CalendarDays,
 	ChevronLeft,
 	ChevronRight,
-	Loader2,
 	ThermometerSun,
 } from "lucide-react";
 import { useState } from "react";
@@ -13,6 +11,13 @@ import type { AdminTimesheet, EntryType } from "@/schemas/timesheet";
 import { getAllTimesheets } from "@/server/admin";
 
 export const Route = createFileRoute("/admin/timesheets")({
+	loader: async () => {
+		// Initial load with first page
+		const timesheets = await getAllTimesheets({
+			data: { limit: 20, offset: 0 },
+		});
+		return { initialTimesheets: Array.isArray(timesheets) ? timesheets : [] };
+	},
 	component: AdminTimesheetsPage,
 });
 
@@ -89,27 +94,27 @@ function TimesheetRow({ timesheet }: { timesheet: AdminTimesheet }) {
 }
 
 function AdminTimesheetsPage() {
+	const { initialTimesheets } = Route.useLoaderData();
 	const [page, setPage] = useState(0);
+	const [timesheets, setTimesheets] = useState(initialTimesheets);
+	const [isLoading, setIsLoading] = useState(false);
 	const pageSize = 20;
 
-	// Use select to ensure array
-	const { data: timesheets = [], isLoading } = useQuery({
-		queryKey: ["adminTimesheets", page, pageSize],
-		queryFn: () =>
-			getAllTimesheets({ data: { limit: pageSize, offset: page * pageSize } }),
-		select: (data) => (Array.isArray(data) ? data : []),
-	});
-
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
-	}
+	const loadPage = async (newPage: number) => {
+		setIsLoading(true);
+		try {
+			const data = await getAllTimesheets({
+				data: { limit: pageSize, offset: newPage * pageSize },
+			});
+			setTimesheets(Array.isArray(data) ? data : []);
+			setPage(newPage);
+		} finally {
+			setIsLoading(false);
+		}
+	};
 
 	return (
-		<div>
+		<div className="max-w-6xl mx-auto p-6">
 			<div className="mb-6">
 				<h1 className="text-2xl font-bold">All Timesheets</h1>
 				<p className="text-muted-foreground">
@@ -145,8 +150,8 @@ function AdminTimesheetsPage() {
 					<div className="flex items-center justify-between mt-4">
 						<button
 							type="button"
-							onClick={() => setPage((p) => Math.max(0, p - 1))}
-							disabled={page === 0}
+							onClick={() => loadPage(Math.max(0, page - 1))}
+							disabled={page === 0 || isLoading}
 							className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
 						>
 							<ChevronLeft className="h-4 w-4" />
@@ -157,8 +162,8 @@ function AdminTimesheetsPage() {
 						</span>
 						<button
 							type="button"
-							onClick={() => setPage((p) => p + 1)}
-							disabled={timesheets.length < pageSize}
+							onClick={() => loadPage(page + 1)}
+							disabled={timesheets.length < pageSize || isLoading}
 							className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
 						>
 							Next

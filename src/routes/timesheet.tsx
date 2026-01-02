@@ -1,13 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
 import { TimesheetForm } from "@/components/timesheet";
 import type { EntryType } from "@/schemas/timesheet";
+import { getCurrentUser } from "@/server/auth";
 import {
 	getUserPreferences,
 	updateUserPreferences,
 } from "@/server/preferences";
 import { getProjects } from "@/server/projects";
+import { getFutureWeeksAllowed } from "@/server/settings";
 import {
 	getCurrentWeekStart,
 	getMissedWeeks,
@@ -16,64 +17,73 @@ import {
 } from "@/server/timesheets";
 import { syncCurrentUser } from "@/server/users";
 
-export const Route = createFileRoute("/timesheet")({
-	component: TimesheetPage,
-});
-
 interface TimesheetEntryData {
 	projectId: number | null;
 	days: number;
 	entryType: EntryType;
 }
 
+export const Route = createFileRoute("/timesheet")({
+	// Auth check - runs first, redirects if not authenticated
+	beforeLoad: async () => {
+		const user = await getCurrentUser();
+		return { user };
+	},
+
+	// Data fetching - ALL run in PARALLEL after auth check
+	loader: async () => {
+		// Fire all requests in parallel
+		const [
+			projects,
+			missedWeeks,
+			preferences,
+			currentWeekStart,
+			futureWeeksAllowed,
+		] = await Promise.all([
+			getProjects(),
+			getMissedWeeks(),
+			getUserPreferences(),
+			getCurrentWeekStart(),
+			getFutureWeeksAllowed(),
+		]);
+
+		// Sync user to DB in background (fire-and-forget)
+		syncCurrentUser();
+
+		// This depends on currentWeekStart, so sequential
+		const hasExistingSubmission = currentWeekStart
+			? await hasTimesheetForWeek({ data: { weekStart: currentWeekStart } })
+			: false;
+
+		return {
+			projects: Array.isArray(projects) ? projects : [],
+			missedWeeks: Array.isArray(missedWeeks) ? missedWeeks : [],
+			preferences,
+			currentWeekStart:
+				currentWeekStart ?? new Date().toISOString().split("T")[0],
+			hasExistingSubmission: hasExistingSubmission ?? false,
+			futureWeeksAllowed: futureWeeksAllowed ?? 0,
+		};
+	},
+
+	component: TimesheetPage,
+});
+
 function TimesheetPage() {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 
-	// Sync user on first load - errors thrown to boundary automatically
-	const { data: user, isLoading: userLoading } = useQuery({
-		queryKey: ["currentUser"],
-		queryFn: () => syncCurrentUser(),
-	});
+	// Data already loaded by route loader - no waiting!
+	const {
+		projects,
+		missedWeeks,
+		preferences,
+		currentWeekStart,
+		hasExistingSubmission,
+		futureWeeksAllowed,
+	} = Route.useLoaderData();
 
-	// Get current week start
-	const { data: currentWeekStart } = useQuery({
-		queryKey: ["currentWeekStart"],
-		queryFn: () => getCurrentWeekStart(),
-	});
-
-	// Get projects - use select to ensure array
-	const { data: projects = [], isLoading: projectsLoading } = useQuery({
-		queryKey: ["projects"],
-		queryFn: () => getProjects(),
-		select: (data) => (Array.isArray(data) ? data : []),
-		enabled: !!user,
-	});
-
-	// Get missed weeks - use select to ensure array
-	const { data: missedWeeks = [], isLoading: missedLoading } = useQuery({
-		queryKey: ["missedWeeks"],
-		queryFn: () => getMissedWeeks(),
-		select: (data) => (Array.isArray(data) ? data : []),
-		enabled: !!user,
-	});
-
-	// Get user preferences (for sticky project selection)
-	const { data: preferences } = useQuery({
-		queryKey: ["userPreferences"],
-		queryFn: () => getUserPreferences(),
-		enabled: !!user,
-	});
-
-	// Check if current week already has a submission
-	const { data: hasExistingSubmission = false } = useQuery({
-		queryKey: ["hasTimesheet", currentWeekStart],
-		queryFn: () =>
-			hasTimesheetForWeek({ data: { weekStart: currentWeekStart! } }),
-		enabled: !!currentWeekStart && !!user,
-	});
-
-	// Submit mutation
+	// Submit mutation (stays the same - mutations are different from queries)
 	const submitMutation = useMutation({
 		mutationFn: async (data: {
 			weekStart: string;
@@ -103,16 +113,6 @@ function TimesheetPage() {
 		},
 	});
 
-	const isLoading = userLoading || projectsLoading || missedLoading;
-
-	if (isLoading) {
-		return (
-			<div className="flex items-center justify-center min-h-[400px]">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
-	}
-
 	// Get default project from preferences
 	const defaultProjectId = preferences?.lastProjectIds?.[0] ?? null;
 
@@ -128,14 +128,13 @@ function TimesheetPage() {
 			<TimesheetForm
 				projects={projects}
 				missedWeeks={missedWeeks}
-				initialWeekStart={
-					currentWeekStart ?? new Date().toISOString().split("T")[0]
-				}
+				initialWeekStart={currentWeekStart}
 				defaultProjectId={defaultProjectId}
 				onSubmit={async (data) => {
 					await submitMutation.mutateAsync(data);
 				}}
 				existingSubmission={hasExistingSubmission}
+				futureWeeksAllowed={futureWeeksAllowed}
 			/>
 		</div>
 	);

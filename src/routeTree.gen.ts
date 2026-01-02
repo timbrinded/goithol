@@ -16,6 +16,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminTimesheetsRouteImport } from './routes/admin/timesheets'
+import { Route as AdminReportsRouteImport } from './routes/admin/reports'
 import { Route as AdminProjectsRouteImport } from './routes/admin/projects'
 import { Route as AdminMissingRouteImport } from './routes/admin/missing'
 import { Route as AdminExportRouteImport } from './routes/admin/export'
@@ -55,6 +56,11 @@ const AdminTimesheetsRoute = AdminTimesheetsRouteImport.update({
   path: '/timesheets',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProjectsRoute = AdminProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/admin/export': typeof AdminExportRoute
   '/admin/missing': typeof AdminMissingRoute
   '/admin/projects': typeof AdminProjectsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/timesheets': typeof AdminTimesheetsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/': typeof AdminIndexRoute
@@ -90,6 +97,7 @@ export interface FileRoutesByTo {
   '/admin/export': typeof AdminExportRoute
   '/admin/missing': typeof AdminMissingRoute
   '/admin/projects': typeof AdminProjectsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/timesheets': typeof AdminTimesheetsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin': typeof AdminIndexRoute
@@ -103,6 +111,7 @@ export interface FileRoutesById {
   '/admin/export': typeof AdminExportRoute
   '/admin/missing': typeof AdminMissingRoute
   '/admin/projects': typeof AdminProjectsRoute
+  '/admin/reports': typeof AdminReportsRoute
   '/admin/timesheets': typeof AdminTimesheetsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/': typeof AdminIndexRoute
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/admin/export'
     | '/admin/missing'
     | '/admin/projects'
+    | '/admin/reports'
     | '/admin/timesheets'
     | '/admin/users'
     | '/admin/'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/admin/export'
     | '/admin/missing'
     | '/admin/projects'
+    | '/admin/reports'
     | '/admin/timesheets'
     | '/admin/users'
     | '/admin'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/admin/export'
     | '/admin/missing'
     | '/admin/projects'
+    | '/admin/reports'
     | '/admin/timesheets'
     | '/admin/users'
     | '/admin/'
@@ -203,6 +215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTimesheetsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/projects': {
       id: '/admin/projects'
       path: '/projects'
@@ -231,6 +250,7 @@ interface AdminRouteChildren {
   AdminExportRoute: typeof AdminExportRoute
   AdminMissingRoute: typeof AdminMissingRoute
   AdminProjectsRoute: typeof AdminProjectsRoute
+  AdminReportsRoute: typeof AdminReportsRoute
   AdminTimesheetsRoute: typeof AdminTimesheetsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -240,6 +260,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminExportRoute: AdminExportRoute,
   AdminMissingRoute: AdminMissingRoute,
   AdminProjectsRoute: AdminProjectsRoute,
+  AdminReportsRoute: AdminReportsRoute,
   AdminTimesheetsRoute: AdminTimesheetsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminIndexRoute: AdminIndexRoute,

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
@@ -6,6 +5,10 @@ import { exportTimesheetsCSV } from "@/server/admin";
 import { getProjects } from "@/server/projects";
 
 export const Route = createFileRoute("/admin/export")({
+	loader: async () => {
+		const projects = await getProjects();
+		return { projects: Array.isArray(projects) ? projects : [] };
+	},
 	component: AdminExportPage,
 });
 
@@ -59,6 +62,8 @@ function downloadCSV(data: Array<Record<string, unknown>>, filename: string) {
 }
 
 function AdminExportPage() {
+	const { projects } = Route.useLoaderData();
+
 	const id = useId();
 	const startDateId = `${id}-startDate`;
 	const endDateId = `${id}-endDate`;
@@ -69,13 +74,6 @@ function AdminExportPage() {
 	const [endDate, setEndDate] = useState(defaults.endDate);
 	const [projectId, setProjectId] = useState<number | undefined>(undefined);
 	const [isExporting, setIsExporting] = useState(false);
-
-	// Use select to ensure array
-	const { data: projects = [] } = useQuery({
-		queryKey: ["projects"],
-		queryFn: () => getProjects(),
-		select: (data) => (Array.isArray(data) ? data : []),
-	});
 
 	const handleExport = async () => {
 		setIsExporting(true);
@@ -99,7 +97,7 @@ function AdminExportPage() {
 	};
 
 	return (
-		<div>
+		<div className="max-w-6xl mx-auto p-6">
 			<div className="mb-6">
 				<h1 className="text-2xl font-bold">Export Data</h1>
 				<p className="text-muted-foreground">

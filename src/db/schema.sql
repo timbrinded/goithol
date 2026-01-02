@@ -46,11 +46,22 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Application settings (key-value store)
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Indexes for common queries
 CREATE INDEX IF NOT EXISTS idx_timesheets_user ON timesheets(user_id);
 CREATE INDEX IF NOT EXISTS idx_timesheets_week ON timesheets(week_start);
 CREATE INDEX IF NOT EXISTS idx_entries_timesheet ON timesheet_entries(timesheet_id);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+-- Default settings
+INSERT OR IGNORE INTO settings (key, value) VALUES
+    ('future_weeks_allowed', '1');  -- How many weeks ahead users can submit
 
 -- Seed some default projects (can be modified via admin)
 INSERT OR IGNORE INTO projects (name, code) VALUES

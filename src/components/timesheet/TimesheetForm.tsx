@@ -24,6 +24,7 @@ interface TimesheetFormProps {
 		entries: TimesheetEntryData[];
 	}) => Promise<void>;
 	existingSubmission?: boolean;
+	futureWeeksAllowed?: number;
 }
 
 function getMonday(date: Date): Date {
@@ -42,6 +43,7 @@ export function TimesheetForm({
 	defaultProjectId,
 	onSubmit,
 	existingSubmission,
+	futureWeeksAllowed = 0,
 }: TimesheetFormProps) {
 	const [weekStart, setWeekStart] = useState(initialWeekStart);
 	const [entries, setEntries] = useState<TimesheetEntryData[]>([
@@ -56,11 +58,15 @@ export function TimesheetForm({
 
 	const currentMonday = getMonday(new Date());
 	const selectedDate = new Date(weekStart);
-	const isFutureWeek = selectedDate > currentMonday;
+
+	// Calculate max allowed week based on setting
+	const maxAllowedMonday = new Date(currentMonday);
+	maxAllowedMonday.setDate(maxAllowedMonday.getDate() + futureWeeksAllowed * 7);
+	const isBeyondLimit = selectedDate > maxAllowedMonday;
 
 	const totalDays = entries.reduce((sum, entry) => sum + entry.days, 0);
 	const isValid =
-		Math.abs(totalDays - 5) < 0.001 && !isFutureWeek && !existingSubmission;
+		Math.abs(totalDays - 5) < 0.001 && !isBeyondLimit && !existingSubmission;
 
 	const updateEntry = (index: number, entry: TimesheetEntryData) => {
 		const newEntries = [...entries];
@@ -112,6 +118,7 @@ export function TimesheetForm({
 					weekStart={weekStart}
 					onChange={setWeekStart}
 					disabled={isSubmitting}
+					futureWeeksAllowed={futureWeeksAllowed}
 				/>
 			</div>
 
