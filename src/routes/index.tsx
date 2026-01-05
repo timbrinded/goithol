@@ -45,48 +45,47 @@ function ProductionLanding() {
 
 	// Show landing page for unauthenticated users
 	return (
-		<div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-			<div className="max-w-4xl mx-auto px-6 py-20">
-				<div className="text-center mb-16">
-					<div className="inline-flex items-center justify-center h-20 w-20 rounded-2xl bg-primary/10 mb-6">
-						<CalendarCheck className="h-10 w-10 text-primary" />
+		<div className="min-h-[80vh] flex flex-col justify-center">
+			<div className="max-w-4xl mx-auto px-6 py-12">
+				<div className="text-center mb-16 space-y-6">
+					<div className="inline-flex items-center justify-center h-24 w-24 rounded-full bg-white shadow-xl mb-4 border border-white/50">
+						<CalendarCheck className="h-10 w-10 text-sea-glass" strokeWidth={1.5} />
 					</div>
-					<h1 className="text-4xl md:text-5xl font-bold mb-4">Goithol</h1>
-					<p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-						Simple and efficient timesheet management for your team. Submit
-						weekly hours, track projects, and keep operations running smoothly.
+					<h1 className="text-5xl md:text-6xl font-display font-bold text-deep-ocean tracking-tight">
+						Goithol
+					</h1>
+					<p className="text-xl md:text-2xl text-slate-500 font-light max-w-2xl mx-auto leading-relaxed">
+						Simple, tranquil time tracking. Submit your hours, track projects, 
+						and keep your day moving like a gentle breeze.
 					</p>
 				</div>
 
-				<div className="grid md:grid-cols-3 gap-6 mb-16">
-					<div className="bg-card border rounded-xl p-6 text-center">
-						<div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-blue-100 text-blue-600 mb-4">
-							<Clock className="h-6 w-6" />
+				<div className="grid md:grid-cols-3 gap-8 mb-20">
+					<div className="bg-white rounded-[2rem] p-8 text-center shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] border border-driftwood/30 hover:-translate-y-1 transition-transform duration-300">
+						<div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-sand text-deep-ocean mb-6">
+							<Clock className="h-7 w-7" strokeWidth={1.5} />
 						</div>
-						<h3 className="font-semibold mb-2">Quick Submission</h3>
-						<p className="text-sm text-muted-foreground">
-							Submit your weekly timesheet in under a minute with smart defaults
-							and sticky preferences.
+						<h3 className="font-display font-bold text-xl mb-3 text-deep-ocean">Quick Submission</h3>
+						<p className="text-slate-500 leading-relaxed">
+							Submit your weekly log in moments with smart defaults that learn your rhythm.
 						</p>
 					</div>
-					<div className="bg-card border rounded-xl p-6 text-center">
-						<div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-green-100 text-green-600 mb-4">
-							<CalendarCheck className="h-6 w-6" />
+					<div className="bg-white rounded-[2rem] p-8 text-center shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] border border-driftwood/30 hover:-translate-y-1 transition-transform duration-300">
+						<div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-sand text-sea-glass mb-6">
+							<CalendarCheck className="h-7 w-7" strokeWidth={1.5} />
 						</div>
-						<h3 className="font-semibold mb-2">Never Miss a Week</h3>
-						<p className="text-sm text-muted-foreground">
-							Get notified about missing submissions and easily catch up on past
-							weeks.
+						<h3 className="font-display font-bold text-xl mb-3 text-deep-ocean">Never Miss a Week</h3>
+						<p className="text-slate-500 leading-relaxed">
+							Gentle reminders help you catch up on past weeks without the stress.
 						</p>
 					</div>
-					<div className="bg-card border rounded-xl p-6 text-center">
-						<div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-purple-100 text-purple-600 mb-4">
-							<Users className="h-6 w-6" />
+					<div className="bg-white rounded-[2rem] p-8 text-center shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] border border-driftwood/30 hover:-translate-y-1 transition-transform duration-300">
+						<div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-sand text-sunset mb-6">
+							<Users className="h-7 w-7" strokeWidth={1.5} />
 						</div>
-						<h3 className="font-semibold mb-2">Team Overview</h3>
-						<p className="text-sm text-muted-foreground">
-							Admins can track submissions, view project allocations, and export
-							reports.
+						<h3 className="font-display font-bold text-xl mb-3 text-deep-ocean">Team Overview</h3>
+						<p className="text-slate-500 leading-relaxed">
+							Admins get a clear view of allocations and reports, as calm as the ocean.
 						</p>
 					</div>
 				</div>
@@ -95,13 +94,13 @@ function ProductionLanding() {
 					<SignInButton mode="modal">
 						<button
 							type="button"
-							className="inline-flex items-center gap-2 px-8 py-4 bg-primary text-primary-foreground font-semibold rounded-lg hover:bg-primary/90 transition-colors text-lg"
+							className="inline-flex items-center gap-3 px-10 py-5 bg-sea-glass text-white font-medium rounded-full hover:bg-lagoon transition-all duration-300 shadow-lg hover:shadow-xl text-lg active:scale-95"
 						>
-							Sign In to Get Started
+							<span>Sign In to Get Started</span>
 						</button>
 					</SignInButton>
-					<p className="mt-4 text-sm text-muted-foreground">
-						Sign in with your company account to access timesheets
+					<p className="mt-6 text-sm text-wet-sand font-medium uppercase tracking-widest">
+						Company Account Required
 					</p>
 				</div>
 			</div>

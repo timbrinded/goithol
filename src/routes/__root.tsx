@@ -35,6 +35,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 		links: [
 			{
 				rel: "stylesheet",
+				href: "https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap",
+			},
+			{
+				rel: "stylesheet",
 				href: appCss,
 			},
 		],
@@ -60,7 +64,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 									<ErrorFallback error={error} onRetry={resetErrorBoundary} />
 								)}
 							>
-								{children}
+								<main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 min-h-[calc(100vh-80px)]">
+									{children}
+								</main>
 							</ErrorBoundary>
 						)}
 					</QueryErrorResetBoundary>
