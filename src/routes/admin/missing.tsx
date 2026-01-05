@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createColumnHelper } from "@tanstack/react-table";
 import { AlertTriangle, Mail, UserX } from "lucide-react";
+import { DataTable } from "@/components/ui/data-table";
 import { getMissingTimesheets } from "@/server/admin";
 import { getCurrentWeekStart } from "@/server/timesheets";
+
+interface MissingUser {
+	id: string;
+	email: string;
+	firstName: string | null;
+	lastName: string | null;
+}
 
 export const Route = createFileRoute("/admin/missing")({
 	loader: async () => {
@@ -25,8 +34,53 @@ function formatWeekRange(weekStart: string): string {
 	return `${start.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
+const columnHelper = createColumnHelper<MissingUser>();
+
+function createMissingColumns(weekStart: string) {
+	return [
+		columnHelper.accessor(
+			(row) =>
+				[row.firstName, row.lastName].filter(Boolean).join(" ") || "Unknown",
+			{
+				id: "name",
+				header: "User",
+				cell: ({ getValue }) => (
+					<div className="flex items-center gap-2">
+						<UserX className="h-4 w-4 text-muted-foreground" />
+						<span className="font-medium">{getValue()}</span>
+					</div>
+				),
+			},
+		),
+		columnHelper.accessor("email", {
+			header: "Email",
+			meta: { cellClassName: "text-muted-foreground" },
+		}),
+		columnHelper.display({
+			id: "actions",
+			header: "Actions",
+			meta: { headerClassName: "text-right", cellClassName: "text-right" },
+			enableSorting: false,
+			cell: ({ row }) => {
+				const weekRange = formatWeekRange(weekStart);
+				const firstName = row.original.firstName || "there";
+				return (
+					<a
+						href={`mailto:${row.original.email}?subject=Missing Timesheet - ${weekRange}&body=Hi ${firstName},%0A%0AThis is a friendly reminder that you haven't submitted your timesheet for the week of ${weekRange}.%0A%0APlease submit it as soon as possible.%0A%0AThanks!`}
+						className="inline-flex items-center gap-1 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
+					>
+						<Mail className="h-4 w-4" />
+						Send Reminder
+					</a>
+				);
+			},
+		}),
+	];
+}
+
 function MissingTimesheetsPage() {
 	const { weekStart, users } = Route.useLoaderData();
+	const columns = createMissingColumns(weekStart);
 
 	return (
 		<div className="max-w-6xl mx-auto p-6">
@@ -66,46 +120,11 @@ function MissingTimesheetsPage() {
 						</div>
 					</div>
 
-					<div className="border rounded-lg overflow-hidden">
-						<table className="w-full">
-							<thead className="bg-muted/50">
-								<tr>
-									<th className="p-3 text-left font-semibold">User</th>
-									<th className="p-3 text-left font-semibold">Email</th>
-									<th className="p-3 text-right font-semibold">Actions</th>
-								</tr>
-							</thead>
-							<tbody>
-								{users.map((user) => {
-									const userName =
-										[user.firstName, user.lastName].filter(Boolean).join(" ") ||
-										"Unknown";
-									return (
-										<tr key={user.id} className="border-b hover:bg-muted/50">
-											<td className="p-3">
-												<div className="flex items-center gap-2">
-													<UserX className="h-4 w-4 text-muted-foreground" />
-													<span className="font-medium">{userName}</span>
-												</div>
-											</td>
-											<td className="p-3 text-muted-foreground">
-												{user.email}
-											</td>
-											<td className="p-3 text-right">
-												<a
-													href={`mailto:${user.email}?subject=Missing Timesheet - ${formatWeekRange(weekStart)}&body=Hi ${user.firstName || "there"},%0A%0AThis is a friendly reminder that you haven't submitted your timesheet for the week of ${formatWeekRange(weekStart)}.%0A%0APlease submit it as soon as possible.%0A%0AThanks!`}
-													className="inline-flex items-center gap-1 px-3 py-1.5 text-sm bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
-												>
-													<Mail className="h-4 w-4" />
-													Send Reminder
-												</a>
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</div>
+					<DataTable
+						columns={columns}
+						data={users}
+						emptyMessage="No missing timesheets."
+					/>
 
 					<div className="mt-4 text-sm text-muted-foreground">
 						<p>

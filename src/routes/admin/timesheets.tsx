@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { createColumnHelper } from "@tanstack/react-table";
 import {
 	Briefcase,
 	CalendarDays,
@@ -8,12 +9,12 @@ import {
 	ThermometerSun,
 } from "lucide-react";
 import { useState } from "react";
+import { DataTable } from "@/components/ui/data-table";
 import type { AdminTimesheet, EntryType } from "@/schemas/timesheet";
 import { getAllTimesheets } from "@/server/admin";
 
 export const Route = createFileRoute("/admin/timesheets")({
 	loader: async () => {
-		// Initial load with first page
 		const timesheets = await getAllTimesheets({
 			data: { limit: 20, offset: 0 },
 		});
@@ -52,23 +53,45 @@ function formatWeekRange(weekStart: string): string {
 	return `${start.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
 }
 
-function TimesheetRow({ timesheet }: { timesheet: AdminTimesheet }) {
-	const userName =
-		[timesheet.userFirstName, timesheet.userLastName]
-			.filter(Boolean)
-			.join(" ") || timesheet.userEmail;
-	const entries = Array.isArray(timesheet.entries) ? timesheet.entries : [];
+const columnHelper = createColumnHelper<AdminTimesheet>();
 
-	return (
-		<tr className="border-b hover:bg-muted/50">
-			<td className="p-3">
-				<div className="font-medium">{userName}</div>
-				<div className="text-xs text-muted-foreground">
-					{timesheet.userEmail}
-				</div>
-			</td>
-			<td className="p-3">{formatWeekRange(timesheet.weekStart)}</td>
-			<td className="p-3">
+const columns = [
+	columnHelper.accessor(
+		(row) =>
+			[row.userFirstName, row.userLastName].filter(Boolean).join(" ") ||
+			row.userEmail,
+		{
+			id: "user",
+			header: "User",
+			cell: ({ row }) => {
+				const userName =
+					[row.original.userFirstName, row.original.userLastName]
+						.filter(Boolean)
+						.join(" ") || row.original.userEmail;
+				return (
+					<div>
+						<div className="font-medium">{userName}</div>
+						<div className="text-xs text-muted-foreground">
+							{row.original.userEmail}
+						</div>
+					</div>
+				);
+			},
+		},
+	),
+	columnHelper.accessor("weekStart", {
+		header: "Week",
+		cell: ({ getValue }) => formatWeekRange(getValue()),
+	}),
+	columnHelper.display({
+		id: "entries",
+		header: "Entries",
+		enableSorting: false,
+		cell: ({ row }) => {
+			const entries = Array.isArray(row.original.entries)
+				? row.original.entries
+				: [];
+			return (
 				<div className="flex flex-wrap gap-1">
 					{entries.map((entry) => (
 						<span
@@ -85,14 +108,19 @@ function TimesheetRow({ timesheet }: { timesheet: AdminTimesheet }) {
 						</span>
 					))}
 				</div>
-			</td>
-			<td className="p-3 text-center font-semibold">{timesheet.totalDays}</td>
-			<td className="p-3 text-sm text-muted-foreground">
-				{new Date(timesheet.submittedAt).toLocaleDateString("en-GB")}
-			</td>
-		</tr>
-	);
-}
+			);
+		},
+	}),
+	columnHelper.accessor("totalDays", {
+		header: "Total",
+		meta: { headerClassName: "text-center", cellClassName: "text-center font-semibold" },
+	}),
+	columnHelper.accessor("submittedAt", {
+		header: "Submitted",
+		cell: ({ getValue }) =>
+			new Date(getValue()).toLocaleDateString("en-GB"),
+	}),
+];
 
 const PAGE_SIZE = 20;
 
@@ -119,55 +147,36 @@ function AdminTimesheetsPage() {
 				</p>
 			</div>
 
-			{timesheets.length === 0 ? (
-				<div className="text-center py-12 border rounded-lg bg-muted/20">
-					<p className="text-muted-foreground">No timesheets found.</p>
-				</div>
-			) : (
-				<>
-					<div className="border rounded-lg overflow-hidden">
-						<table className="w-full">
-							<thead className="bg-muted/50">
-								<tr>
-									<th className="p-3 text-left font-semibold">User</th>
-									<th className="p-3 text-left font-semibold">Week</th>
-									<th className="p-3 text-left font-semibold">Entries</th>
-									<th className="p-3 text-center font-semibold">Total</th>
-									<th className="p-3 text-left font-semibold">Submitted</th>
-								</tr>
-							</thead>
-							<tbody>
-								{timesheets.map((ts) => (
-									<TimesheetRow key={ts.id} timesheet={ts} />
-								))}
-							</tbody>
-						</table>
-					</div>
+			<DataTable
+				columns={columns}
+				data={timesheets}
+				emptyMessage="No timesheets found."
+			/>
 
-					<div className="flex items-center justify-between mt-4">
-						<button
-							type="button"
-							onClick={() => setPage((p) => Math.max(0, p - 1))}
-							disabled={page === 0 || isFetching}
-							className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
-						>
-							<ChevronLeft className="h-4 w-4" />
-							Previous
-						</button>
-						<span className="text-sm text-muted-foreground">
-							Page {page + 1} {isFetching && "(loading...)"}
-						</span>
-						<button
-							type="button"
-							onClick={() => setPage((p) => p + 1)}
-							disabled={timesheets.length < PAGE_SIZE || isFetching}
-							className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
-						>
-							Next
-							<ChevronRight className="h-4 w-4" />
-						</button>
-					</div>
-				</>
+			{timesheets.length > 0 && (
+				<div className="flex items-center justify-between mt-4">
+					<button
+						type="button"
+						onClick={() => setPage((p) => Math.max(0, p - 1))}
+						disabled={page === 0 || isFetching}
+						className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
+					>
+						<ChevronLeft className="h-4 w-4" />
+						Previous
+					</button>
+					<span className="text-sm text-muted-foreground">
+						Page {page + 1} {isFetching && "(loading...)"}
+					</span>
+					<button
+						type="button"
+						onClick={() => setPage((p) => p + 1)}
+						disabled={timesheets.length < PAGE_SIZE || isFetching}
+						className="flex items-center gap-1 px-3 py-2 border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted/50"
+					>
+						Next
+						<ChevronRight className="h-4 w-4" />
+					</button>
+				</div>
 			)}
 		</div>
 	);

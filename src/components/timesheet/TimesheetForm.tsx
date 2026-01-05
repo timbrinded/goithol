@@ -1,7 +1,9 @@
 import { useForm } from "@tanstack/react-form";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2, Plus, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { EntryType, Project } from "@/schemas/timesheet";
+import { hasTimesheetForWeek } from "@/server/timesheets";
 import { EntryRow } from "./EntryRow";
 import { MissedWeeksAlert } from "./MissedWeeksAlert";
 import { QuickHolidayButtons } from "./QuickHolidayButtons";
@@ -26,7 +28,6 @@ interface TimesheetFormProps {
 	defaultProjectId?: number | null;
 	initialEntries?: TimesheetEntryData[];
 	onSubmit: (data: TimesheetFormValues) => Promise<void>;
-	existingSubmission?: boolean;
 	futureWeeksAllowed?: number;
 	isEditMode?: boolean;
 }
@@ -47,7 +48,6 @@ export function TimesheetForm({
 	defaultProjectId,
 	initialEntries,
 	onSubmit,
-	existingSubmission,
 	futureWeeksAllowed = 0,
 	isEditMode = false,
 }: TimesheetFormProps) {
@@ -67,34 +67,85 @@ export function TimesheetForm({
 			],
 		} satisfies TimesheetFormValues,
 
-		// Form-level validation
-		validators: {
-			onChange: ({ value }) => {
-				const totalDays = value.entries.reduce((sum, e) => sum + e.days, 0);
-				const selectedDate = new Date(value.weekStart);
-				const isBeyondLimit = selectedDate > maxAllowedMonday;
-
-				if (Math.abs(totalDays - 5) >= 0.001) {
-					return "Total days must equal exactly 5";
-				}
-				if (isBeyondLimit) {
-					return `Cannot submit more than ${futureWeeksAllowed} week(s) in advance`;
-				}
-				if (!isEditMode && existingSubmission) {
-					return "Already submitted for this week";
-				}
-				return undefined;
-			},
-		},
-
 		onSubmit: async ({ value }) => {
 			await onSubmit(value);
 		},
 	});
 
-	// Computed values from form state
-	const totalDays = form.state.values.entries.reduce((sum, e) => sum + e.days, 0);
+	return (
+		<form.Subscribe selector={(state) => state.values}>
+			{(values) => (
+				<TimesheetFormContent
+					form={form}
+					values={values}
+					projects={projects}
+					missedWeeks={missedWeeks}
+					defaultProjectId={defaultProjectId}
+					maxAllowedMonday={maxAllowedMonday}
+					futureWeeksAllowed={futureWeeksAllowed}
+					isEditMode={isEditMode}
+				/>
+			)}
+		</form.Subscribe>
+	);
+}
+
+// Inner component that receives reactive values
+function TimesheetFormContent({
+	form,
+	values,
+	projects,
+	missedWeeks,
+	defaultProjectId,
+	maxAllowedMonday,
+	futureWeeksAllowed,
+	isEditMode,
+}: {
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	form: any;
+	values: TimesheetFormValues;
+	projects: Project[];
+	missedWeeks: string[];
+	defaultProjectId?: number | null;
+	maxAllowedMonday: Date;
+	futureWeeksAllowed: number;
+	isEditMode: boolean;
+}) {
+	const selectedWeek = values.weekStart;
+	const totalDays = values.entries.reduce((sum, e) => sum + e.days, 0);
 	const isSubmitting = form.state.isSubmitting;
+
+	// Reactive query: refetches when selected week changes
+	const { data: hasExisting = false, isLoading: checkingExisting } = useQuery({
+		queryKey: ["hasTimesheet", selectedWeek],
+		queryFn: () =>
+			hasTimesheetForWeek({ data: { weekStart: selectedWeek } }).then(
+				(result) => result ?? false,
+			),
+		enabled: !isEditMode && !!selectedWeek,
+		staleTime: 0, // Always check fresh
+	});
+
+	// Validation derived from form state + query result
+	const selectedDate = new Date(selectedWeek);
+	const isBeyondLimit = selectedDate > maxAllowedMonday;
+	const totalValid = Math.abs(totalDays - 5) < 0.001;
+	const canSubmit =
+		totalValid &&
+		!isBeyondLimit &&
+		!isSubmitting &&
+		!checkingExisting &&
+		(isEditMode || !hasExisting);
+
+	// Determine error message
+	let errorMessage: string | null = null;
+	if (!totalValid) {
+		errorMessage = "Total days must equal exactly 5";
+	} else if (isBeyondLimit) {
+		errorMessage = `Cannot submit more than ${futureWeeksAllowed} week(s) in advance`;
+	} else if (!isEditMode && hasExisting) {
+		errorMessage = "Already submitted for this week";
+	}
 
 	const createDefaultEntry = (): TimesheetEntryData => ({
 		projectId: defaultProjectId ?? null,
@@ -113,7 +164,7 @@ export function TimesheetForm({
 		>
 			{/* Missed weeks alert */}
 			<form.Field name="weekStart">
-				{(field) => (
+				{(field: { handleChange: (week: string) => void }) => (
 					<MissedWeeksAlert
 						missedWeeks={missedWeeks}
 						onSelectWeek={(week) => field.handleChange(week)}
@@ -124,7 +175,7 @@ export function TimesheetForm({
 			{/* Week selector - disabled in edit mode */}
 			<div className="flex justify-center">
 				<form.Field name="weekStart">
-					{(field) => (
+					{(field: { state: { value: string }; handleChange: (week: string) => void }) => (
 						<WeekSelector
 							weekStart={field.state.value}
 							onChange={(week) => field.handleChange(week)}
@@ -136,9 +187,10 @@ export function TimesheetForm({
 			</div>
 
 			{/* Already submitted warning - don't show in edit mode */}
-			{existingSubmission && !isEditMode && (
+			{hasExisting && !isEditMode && (
 				<div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-blue-700">
 					You have already submitted a timesheet for this week.
+					{checkingExisting && " (checking...)"}
 				</div>
 			)}
 
@@ -147,11 +199,18 @@ export function TimesheetForm({
 				<h3 className="font-semibold text-lg">Time Entries</h3>
 
 				<form.Field name="entries" mode="array">
-					{(entriesField) => (
+					{(entriesField: {
+						state: { value: TimesheetEntryData[] };
+						pushValue: (entry: TimesheetEntryData) => void;
+						removeValue: (index: number) => void;
+					}) => (
 						<>
-							{entriesField.state.value.map((_, index) => (
+							{entriesField.state.value.map((_: TimesheetEntryData, index: number) => (
 								<form.Field key={index} name={`entries[${index}]`}>
-									{(entryField) => (
+									{(entryField: {
+										state: { value: TimesheetEntryData };
+										handleChange: (updated: TimesheetEntryData) => void;
+									}) => (
 										<EntryRow
 											entry={entryField.state.value}
 											onChange={(updated) => entryField.handleChange(updated)}
@@ -189,45 +248,37 @@ export function TimesheetForm({
 			{/* Total indicator */}
 			<TotalIndicator total={totalDays} />
 
-			{/* Error message - from form-level validation or submission errors */}
-			<form.Subscribe selector={(state) => state.errors}>
-				{(errors) =>
-					errors.length > 0 && (
-						<div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
-							{errors.join(", ")}
-						</div>
-					)
-				}
-			</form.Subscribe>
+			{/* Error message */}
+			{errorMessage && (
+				<div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
+					{errorMessage}
+				</div>
+			)}
 
 			{/* Submit button */}
 			<div className="flex justify-end">
-				<form.Subscribe
-					selector={(state) => ({
-						canSubmit: state.canSubmit,
-						isSubmitting: state.isSubmitting,
-					})}
+				<Button
+					type="submit"
+					disabled={!canSubmit}
+					className="min-w-[150px]"
 				>
-					{({ canSubmit, isSubmitting }) => (
-						<Button
-							type="submit"
-							disabled={!canSubmit || isSubmitting}
-							className="min-w-[150px]"
-						>
-							{isSubmitting ? (
-								<>
-									<Loader2 className="h-4 w-4 mr-2 animate-spin" />
-									{isEditMode ? "Updating..." : "Submitting..."}
-								</>
-							) : (
-								<>
-									<Send className="h-4 w-4 mr-2" />
-									{isEditMode ? "Update Timesheet" : "Submit Timesheet"}
-								</>
-							)}
-						</Button>
+					{isSubmitting ? (
+						<>
+							<Loader2 className="h-4 w-4 mr-2 animate-spin" />
+							{isEditMode ? "Updating..." : "Submitting..."}
+						</>
+					) : checkingExisting ? (
+						<>
+							<Loader2 className="h-4 w-4 mr-2 animate-spin" />
+							Checking...
+						</>
+					) : (
+						<>
+							<Send className="h-4 w-4 mr-2" />
+							{isEditMode ? "Update Timesheet" : "Submit Timesheet"}
+						</>
 					)}
-				</form.Subscribe>
+				</Button>
 			</div>
 		</form>
 	);

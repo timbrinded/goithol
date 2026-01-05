@@ -14,7 +14,6 @@ import {
 	getCurrentWeekStart,
 	getMissedWeeks,
 	getTimesheetByWeek,
-	hasTimesheetForWeek,
 	submitTimesheet,
 	updateTimesheet,
 } from "@/server/timesheets";
@@ -76,17 +75,11 @@ export const Route = createFileRoute("/timesheet")({
 			editingTimesheet = await getTimesheetByWeek({ data: { weekStart: deps.week } });
 		}
 
-		// Check for existing submission (only if not editing)
-		const hasExistingSubmission = !editingTimesheet && targetWeek
-			? await hasTimesheetForWeek({ data: { weekStart: targetWeek } })
-			: false;
-
 		return {
 			projects: Array.isArray(projects) ? projects : [],
 			missedWeeks: Array.isArray(missedWeeks) ? missedWeeks : [],
 			preferences,
 			currentWeekStart: targetWeek,
-			hasExistingSubmission: hasExistingSubmission ?? false,
 			futureWeeksAllowed: futureWeeksAllowed ?? 0,
 			editingTimesheet,
 			editTimesheetId: deps.edit ?? null,
@@ -106,7 +99,6 @@ function TimesheetPage() {
 		missedWeeks,
 		preferences,
 		currentWeekStart,
-		hasExistingSubmission,
 		futureWeeksAllowed,
 		editingTimesheet,
 		editTimesheetId,
@@ -217,7 +209,6 @@ function TimesheetPage() {
 						await submitMutation.mutateAsync(data);
 					}
 				}}
-				existingSubmission={hasExistingSubmission}
 				futureWeeksAllowed={futureWeeksAllowed}
 				isEditMode={isEditMode}
 			/>

@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { createColumnHelper } from "@tanstack/react-table";
 import { Check, Loader2, Pencil, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
+import { DataTable } from "@/components/ui/data-table";
 import type { Project } from "@/schemas/timesheet";
 import {
 	createProject,
@@ -25,45 +27,56 @@ interface EditingProject {
 	isActive: boolean;
 }
 
-function ProjectRow({
-	project,
-	onEdit,
-	onToggleActive,
-	isUpdating,
-}: {
-	project: Project;
-	onEdit: (project: Project) => void;
-	onToggleActive: (project: Project) => void;
-	isUpdating: boolean;
-}) {
-	return (
-		<tr className={`border-b ${!project.isActive ? "bg-muted/30" : ""}`}>
-			<td className="p-3">
+const columnHelper = createColumnHelper<Project>();
+
+function createProjectColumns(
+	onEdit: (project: Project) => void,
+	onToggleActive: (project: Project) => void,
+	isUpdating: boolean,
+) {
+	return [
+		columnHelper.accessor("code", {
+			header: "Code",
+			meta: { headerClassName: "w-32" },
+			cell: ({ getValue }) => (
 				<span className="font-mono text-sm bg-muted px-2 py-1 rounded">
-					{project.code}
+					{getValue()}
 				</span>
-			</td>
-			<td className="p-3">
-				<span className={!project.isActive ? "text-muted-foreground" : ""}>
-					{project.name}
+			),
+		}),
+		columnHelper.accessor("name", {
+			header: "Name",
+			cell: ({ getValue, row }) => (
+				<span className={!row.original.isActive ? "text-muted-foreground" : ""}>
+					{getValue()}
 				</span>
-			</td>
-			<td className="p-3">
+			),
+		}),
+		columnHelper.accessor("isActive", {
+			header: "Status",
+			meta: { headerClassName: "w-24" },
+			cell: ({ getValue }) => (
 				<span
 					className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-						project.isActive
+						getValue()
 							? "bg-green-100 text-green-700"
 							: "bg-gray-100 text-gray-600"
 					}`}
 				>
-					{project.isActive ? "Active" : "Inactive"}
+					{getValue() ? "Active" : "Inactive"}
 				</span>
-			</td>
-			<td className="p-3 text-right">
+			),
+		}),
+		columnHelper.display({
+			id: "actions",
+			header: "Actions",
+			meta: { headerClassName: "text-right w-24", cellClassName: "text-right" },
+			enableSorting: false,
+			cell: ({ row }) => (
 				<div className="flex items-center justify-end gap-2">
 					<button
 						type="button"
-						onClick={() => onEdit(project)}
+						onClick={() => onEdit(row.original)}
 						className="p-2 hover:bg-muted rounded-lg"
 						title="Edit project"
 					>
@@ -71,25 +84,25 @@ function ProjectRow({
 					</button>
 					<button
 						type="button"
-						onClick={() => onToggleActive(project)}
+						onClick={() => onToggleActive(row.original)}
 						disabled={isUpdating}
 						className={`p-2 rounded-lg ${
-							project.isActive
+							row.original.isActive
 								? "hover:bg-red-100 text-red-600"
 								: "hover:bg-green-100 text-green-600"
 						}`}
-						title={project.isActive ? "Deactivate" : "Activate"}
+						title={row.original.isActive ? "Deactivate" : "Activate"}
 					>
-						{project.isActive ? (
+						{row.original.isActive ? (
 							<X className="h-4 w-4" />
 						) : (
 							<Check className="h-4 w-4" />
 						)}
 					</button>
 				</div>
-			</td>
-		</tr>
-	);
+			),
+		}),
+	];
 }
 
 function ProjectForm({
@@ -234,8 +247,20 @@ function AdminProjectsPage() {
 		}
 	};
 
+	const handleEdit = (project: Project) => {
+		setEditingProject({
+			id: project.id,
+			name: project.name,
+			code: project.code,
+			isActive: project.isActive,
+		});
+	};
+
 	const activeProjects = projects.filter((p) => p.isActive);
 	const inactiveProjects = projects.filter((p) => !p.isActive);
+	const isUpdating = deactivateMutation.isPending || updateMutation.isPending;
+
+	const columns = createProjectColumns(handleEdit, handleToggleActive, isUpdating);
 
 	return (
 		<div className="max-w-6xl mx-auto p-6">
@@ -281,36 +306,7 @@ function AdminProjectsPage() {
 					<h2 className="text-lg font-semibold mb-3">
 						Active Projects ({activeProjects.length})
 					</h2>
-					<div className="border rounded-lg overflow-hidden">
-						<table className="w-full">
-							<thead className="bg-muted/50">
-								<tr>
-									<th className="p-3 text-left font-semibold w-32">Code</th>
-									<th className="p-3 text-left font-semibold">Name</th>
-									<th className="p-3 text-left font-semibold w-24">Status</th>
-									<th className="p-3 text-right font-semibold w-24">Actions</th>
-								</tr>
-							</thead>
-							<tbody>
-								{activeProjects.map((project) => (
-									<ProjectRow
-										key={project.id}
-										project={project}
-										onEdit={(p) =>
-											setEditingProject({
-												id: p.id,
-												name: p.name,
-												code: p.code,
-												isActive: p.isActive,
-											})
-										}
-										onToggleActive={handleToggleActive}
-										isUpdating={deactivateMutation.isPending}
-									/>
-								))}
-							</tbody>
-						</table>
-					</div>
+					<DataTable columns={columns} data={activeProjects} />
 				</div>
 			)}
 
@@ -319,36 +315,7 @@ function AdminProjectsPage() {
 					<h2 className="text-lg font-semibold mb-3 text-muted-foreground">
 						Inactive Projects ({inactiveProjects.length})
 					</h2>
-					<div className="border rounded-lg overflow-hidden">
-						<table className="w-full">
-							<thead className="bg-muted/50">
-								<tr>
-									<th className="p-3 text-left font-semibold w-32">Code</th>
-									<th className="p-3 text-left font-semibold">Name</th>
-									<th className="p-3 text-left font-semibold w-24">Status</th>
-									<th className="p-3 text-right font-semibold w-24">Actions</th>
-								</tr>
-							</thead>
-							<tbody>
-								{inactiveProjects.map((project) => (
-									<ProjectRow
-										key={project.id}
-										project={project}
-										onEdit={(p) =>
-											setEditingProject({
-												id: p.id,
-												name: p.name,
-												code: p.code,
-												isActive: p.isActive,
-											})
-										}
-										onToggleActive={handleToggleActive}
-										isUpdating={updateMutation.isPending}
-									/>
-								))}
-							</tbody>
-						</table>
-					</div>
+					<DataTable columns={columns} data={inactiveProjects} />
 				</div>
 			)}
 

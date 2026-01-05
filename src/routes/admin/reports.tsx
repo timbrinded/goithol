@@ -1,10 +1,20 @@
 import { useQueries } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import {
+	type ColumnDef,
+	createColumnHelper,
+	flexRender,
+	getCoreRowModel,
+	getSortedRowModel,
+	useReactTable,
+} from "@tanstack/react-table";
 import { BarChart3, Filter, Grid3X3, User } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import {
 	getProjectStats,
 	getTimesheetMatrix,
@@ -18,9 +28,42 @@ interface DateRange {
 	endDate: string;
 }
 
+interface UserTotalData {
+	userId: string;
+	email: string;
+	firstName: string | null;
+	lastName: string | null;
+	totalDays: number;
+	timesheetCount: number;
+}
+
+interface ProjectStatsData {
+	projectId: number;
+	projectName: string;
+	projectCode: string;
+	totalDays: number;
+	uniqueUsers: number;
+}
+
+interface MatrixData {
+	users: Array<{
+		id: string;
+		email: string;
+		firstName: string | null;
+		lastName: string | null;
+	}>;
+	projects: Array<{
+		id: number;
+		name: string;
+		code: string;
+	}>;
+	matrix: Record<string, Record<number, number>>;
+	userTotals: Record<string, number>;
+	projectTotals: Record<number, number>;
+}
+
 export const Route = createFileRoute("/admin/reports")({
 	loader: async () => {
-		// Default to current month
 		const now = new Date();
 		const startDate = new Date(now.getFullYear(), now.getMonth(), 1)
 			.toISOString()
@@ -36,13 +79,7 @@ export const Route = createFileRoute("/admin/reports")({
 		return {
 			initialUserTotals: userTotals ?? [],
 			initialProjectStats: projectStats ?? [],
-			initialMatrixData: matrixData ?? {
-				users: [],
-				projects: [],
-				matrix: {},
-				userTotals: {},
-				projectTotals: {},
-			},
+			initialMatrixData: matrixData ?? EMPTY_MATRIX,
 			defaultDateRange: { startDate, endDate },
 		};
 	},
@@ -76,141 +113,177 @@ function TabButton({
 	);
 }
 
-function UserTotalsTable({
-	data,
-}: {
-	data: Array<{
-		userId: string;
-		email: string;
-		firstName: string | null;
-		lastName: string | null;
-		totalDays: number;
-		timesheetCount: number;
-	}>;
-}) {
-	const grandTotal = data.reduce((sum, user) => sum + user.totalDays, 0);
+// User Totals columns
+const userColumnHelper = createColumnHelper<UserTotalData>();
+const userTotalsColumns = [
+	userColumnHelper.accessor(
+		(row) =>
+			[row.firstName, row.lastName].filter(Boolean).join(" ") || row.email,
+		{
+			id: "user",
+			header: "User",
+			cell: ({ row }) => {
+				const name =
+					[row.original.firstName, row.original.lastName]
+						.filter(Boolean)
+						.join(" ") || row.original.email;
+				return (
+					<div>
+						<div className="font-medium">{name}</div>
+						<div className="text-xs text-muted-foreground">
+							{row.original.email}
+						</div>
+					</div>
+				);
+			},
+		},
+	),
+	userColumnHelper.accessor("timesheetCount", {
+		header: "Weeks Submitted",
+		meta: { headerClassName: "text-center", cellClassName: "text-center" },
+	}),
+	userColumnHelper.accessor("totalDays", {
+		header: "Total Days",
+		meta: {
+			headerClassName: "text-right",
+			cellClassName: "text-right font-semibold",
+		},
+	}),
+];
 
+// Project Stats columns
+const projectColumnHelper = createColumnHelper<ProjectStatsData>();
+const projectStatsColumns = [
+	projectColumnHelper.accessor("projectName", {
+		header: "Project",
+		cell: ({ row }) => (
+			<div>
+				<div className="font-medium">{row.original.projectName}</div>
+				<div className="text-xs text-muted-foreground">
+					{row.original.projectCode}
+				</div>
+			</div>
+		),
+	}),
+	projectColumnHelper.accessor("uniqueUsers", {
+		header: "Unique Users",
+		meta: { headerClassName: "text-center", cellClassName: "text-center" },
+	}),
+	projectColumnHelper.accessor("totalDays", {
+		header: "Total Days",
+		meta: {
+			headerClassName: "text-right",
+			cellClassName: "text-right font-semibold",
+		},
+	}),
+];
+
+function UserTotalsFooter({ data }: { data: UserTotalData[] }) {
+	const totalWeeks = data.reduce((sum, u) => sum + u.timesheetCount, 0);
+	const grandTotal = data.reduce((sum, u) => sum + u.totalDays, 0);
 	return (
-		<div className="border rounded-lg overflow-hidden">
-			<table className="w-full">
-				<thead className="bg-muted/50">
-					<tr>
-						<th className="p-3 text-left font-semibold">User</th>
-						<th className="p-3 text-center font-semibold">Weeks Submitted</th>
-						<th className="p-3 text-right font-semibold">Total Days</th>
-					</tr>
-				</thead>
-				<tbody>
-					{data.map((user) => {
-						const name =
-							[user.firstName, user.lastName].filter(Boolean).join(" ") ||
-							user.email;
-						return (
-							<tr key={user.userId} className="border-b hover:bg-muted/50">
-								<td className="p-3">
-									<div className="font-medium">{name}</div>
-									<div className="text-xs text-muted-foreground">
-										{user.email}
-									</div>
-								</td>
-								<td className="p-3 text-center">{user.timesheetCount}</td>
-								<td className="p-3 text-right font-semibold">
-									{user.totalDays}
-								</td>
-							</tr>
-						);
-					})}
-				</tbody>
-				<tfoot className="bg-muted/30 font-semibold">
-					<tr>
-						<td className="p-3">Total</td>
-						<td className="p-3 text-center">
-							{data.reduce((sum, u) => sum + u.timesheetCount, 0)}
-						</td>
-						<td className="p-3 text-right">{grandTotal}</td>
-					</tr>
-				</tfoot>
-			</table>
-		</div>
+		<tr>
+			<td className="p-3">Total</td>
+			<td className="p-3 text-center">{totalWeeks}</td>
+			<td className="p-3 text-right">{grandTotal}</td>
+		</tr>
 	);
 }
 
-function ProjectTotalsTable({
-	data,
-}: {
-	data: Array<{
-		projectId: number;
-		projectName: string;
-		projectCode: string;
-		totalDays: number;
-		uniqueUsers: number;
-	}>;
-}) {
+function ProjectTotalsFooter({ data }: { data: ProjectStatsData[] }) {
 	const grandTotal = data.reduce((sum, p) => sum + p.totalDays, 0);
-
 	return (
-		<div className="border rounded-lg overflow-hidden">
-			<table className="w-full">
-				<thead className="bg-muted/50">
-					<tr>
-						<th className="p-3 text-left font-semibold">Project</th>
-						<th className="p-3 text-center font-semibold">Unique Users</th>
-						<th className="p-3 text-right font-semibold">Total Days</th>
-					</tr>
-				</thead>
-				<tbody>
-					{data.map((project) => (
-						<tr key={project.projectId} className="border-b hover:bg-muted/50">
-							<td className="p-3">
-								<div className="font-medium">{project.projectName}</div>
-								<div className="text-xs text-muted-foreground">
-									{project.projectCode}
-								</div>
-							</td>
-							<td className="p-3 text-center">{project.uniqueUsers}</td>
-							<td className="p-3 text-right font-semibold">
-								{project.totalDays}
-							</td>
-						</tr>
-					))}
-				</tbody>
-				<tfoot className="bg-muted/30 font-semibold">
-					<tr>
-						<td className="p-3">Total</td>
-						<td className="p-3 text-center">-</td>
-						<td className="p-3 text-right">{grandTotal}</td>
-					</tr>
-				</tfoot>
-			</table>
-		</div>
+		<tr>
+			<td className="p-3">Total</td>
+			<td className="p-3 text-center">-</td>
+			<td className="p-3 text-right">{grandTotal}</td>
+		</tr>
 	);
 }
 
-function MatrixTable({
-	data,
-}: {
-	data: {
-		users: Array<{
-			id: string;
-			email: string;
-			firstName: string | null;
-			lastName: string | null;
-		}>;
-		projects: Array<{
-			id: number;
-			name: string;
-			code: string;
-		}>;
-		matrix: Record<string, Record<number, number>>;
-		userTotals: Record<string, number>;
-		projectTotals: Record<number, number>;
-	};
-}) {
+// Matrix row type for TanStack Table
+interface MatrixRow {
+	userId: string;
+	userName: string;
+	values: Record<number, number>;
+	total: number;
+}
+
+function MatrixTable({ data }: { data: MatrixData }) {
 	const { users, projects, matrix, userTotals, projectTotals } = data;
 	const grandTotal = Object.values(userTotals).reduce(
 		(sum, val) => sum + val,
 		0,
 	);
+
+	// Transform data for TanStack Table
+	const tableData: MatrixRow[] = useMemo(
+		() =>
+			users.map((user) => ({
+				userId: user.id,
+				userName:
+					[user.firstName, user.lastName].filter(Boolean).join(" ") ||
+					user.email,
+				values: matrix[user.id] ?? {},
+				total: userTotals[user.id] ?? 0,
+			})),
+		[users, matrix, userTotals],
+	);
+
+	// Dynamic columns based on projects
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const columns: ColumnDef<MatrixRow, any>[] = useMemo(() => {
+		const helper = createColumnHelper<MatrixRow>();
+		return [
+			helper.accessor("userName", {
+				header: "User",
+				enableSorting: true,
+				cell: ({ getValue }) => (
+					<div
+						className="font-medium truncate max-w-[150px]"
+						title={getValue()}
+					>
+						{getValue()}
+					</div>
+				),
+			}),
+			...projects.map((project) =>
+				helper.accessor((row) => row.values[project.id] ?? 0, {
+					id: `project-${project.id}`,
+					header: project.code,
+					enableSorting: true,
+					meta: { headerClassName: "text-center min-w-[80px]" },
+					cell: ({ getValue }) => {
+						const val = getValue();
+						return (
+							<span
+								className={cn(
+									"text-center block",
+									val ? "font-medium" : "text-muted-foreground",
+								)}
+							>
+								{val || "-"}
+							</span>
+						);
+					},
+				}),
+			),
+			helper.accessor("total", {
+				header: "Total",
+				meta: {
+					headerClassName: "text-center bg-muted/30",
+					cellClassName: "font-semibold bg-muted/30 text-center",
+				},
+			}),
+		];
+	}, [projects]);
+
+	const table = useReactTable({
+		data: tableData,
+		columns,
+		getCoreRowModel: getCoreRowModel(),
+		getSortedRowModel: getSortedRowModel(),
+	});
 
 	if (users.length === 0 || projects.length === 0) {
 		return (
@@ -226,57 +299,47 @@ function MatrixTable({
 		<div className="border rounded-lg overflow-x-auto">
 			<table className="w-full min-w-max">
 				<thead className="bg-muted/50">
-					<tr>
-						<th className="p-3 text-left font-semibold sticky left-0 bg-muted/50">
-							User
-						</th>
-						{projects.map((project) => (
-							<th
-								key={project.id}
-								className="p-3 text-center font-semibold min-w-[80px]"
-								title={project.name}
-							>
-								{project.code}
-							</th>
-						))}
-						<th className="p-3 text-center font-semibold bg-muted/30">Total</th>
-					</tr>
+					{table.getHeaderGroups().map((headerGroup) => (
+						<tr key={headerGroup.id}>
+							{headerGroup.headers.map((header) => (
+								<th
+									key={header.id}
+									className={cn(
+										"p-3 text-left font-semibold",
+										header.column.getCanSort() &&
+											"cursor-pointer select-none hover:bg-muted/70",
+										header.column.columnDef.meta?.headerClassName,
+									)}
+									onClick={header.column.getToggleSortingHandler()}
+								>
+									{header.isPlaceholder
+										? null
+										: flexRender(
+												header.column.columnDef.header,
+												header.getContext(),
+											)}
+								</th>
+							))}
+						</tr>
+					))}
 				</thead>
 				<tbody>
-					{users.map((user) => {
-						const name =
-							[user.firstName, user.lastName].filter(Boolean).join(" ") ||
-							user.email;
-						const userMatrix = matrix[user.id] ?? {};
-
-						return (
-							<tr key={user.id} className="border-b hover:bg-muted/50">
-								<td className="p-3 sticky left-0 bg-background">
-									<div className="font-medium truncate max-w-[150px]" title={name}>
-										{name}
-									</div>
+					{table.getRowModel().rows.map((row) => (
+						<tr key={row.id} className="border-b hover:bg-muted/50">
+							{row.getVisibleCells().map((cell) => (
+								<td
+									key={cell.id}
+									className={cn("p-3", cell.column.columnDef.meta?.cellClassName)}
+								>
+									{flexRender(cell.column.columnDef.cell, cell.getContext())}
 								</td>
-								{projects.map((project) => {
-									const days = userMatrix[project.id];
-									return (
-										<td
-											key={project.id}
-											className={`p-3 text-center ${days ? "font-medium" : "text-muted-foreground"}`}
-										>
-											{days ?? "-"}
-										</td>
-									);
-								})}
-								<td className="p-3 text-center font-semibold bg-muted/30">
-									{userTotals[user.id] ?? 0}
-								</td>
-							</tr>
-						);
-					})}
+							))}
+						</tr>
+					))}
 				</tbody>
 				<tfoot className="bg-muted/30 font-semibold">
 					<tr>
-						<td className="p-3 sticky left-0 bg-muted/30">Total</td>
+						<td className="p-3">Total</td>
 						{projects.map((project) => (
 							<td key={project.id} className="p-3 text-center">
 								{projectTotals[project.id] ?? 0}
@@ -290,7 +353,7 @@ function MatrixTable({
 	);
 }
 
-const EMPTY_MATRIX = {
+const EMPTY_MATRIX: MatrixData = {
 	users: [],
 	projects: [],
 	matrix: {},
@@ -307,26 +370,29 @@ function ReportsPage() {
 	} = Route.useLoaderData();
 
 	const [tab, setTab] = useState<ViewTab>("matrix");
-	// Form input state (not yet applied)
 	const [inputDates, setInputDates] = useState<DateRange>(defaultDateRange);
-	// Applied filter state (triggers queries)
 	const [appliedDates, setAppliedDates] = useState<DateRange>(defaultDateRange);
 
 	const [userTotalsQuery, projectStatsQuery, matrixQuery] = useQueries({
 		queries: [
 			{
 				queryKey: ["admin-reports", "users", appliedDates],
-				queryFn: () => getUserTotals({ data: appliedDates }).then((d) => d ?? []),
+				queryFn: () =>
+					getUserTotals({ data: appliedDates }).then((d) => d ?? []),
 				initialData: initialUserTotals,
 			},
 			{
 				queryKey: ["admin-reports", "projects", appliedDates],
-				queryFn: () => getProjectStats({ data: appliedDates }).then((d) => d ?? []),
+				queryFn: () =>
+					getProjectStats({ data: appliedDates }).then((d) => d ?? []),
 				initialData: initialProjectStats,
 			},
 			{
 				queryKey: ["admin-reports", "matrix", appliedDates],
-				queryFn: () => getTimesheetMatrix({ data: appliedDates }).then((d) => d ?? EMPTY_MATRIX),
+				queryFn: () =>
+					getTimesheetMatrix({ data: appliedDates }).then(
+						(d) => d ?? EMPTY_MATRIX,
+					),
 				initialData: initialMatrixData,
 			},
 		],
@@ -335,7 +401,10 @@ function ReportsPage() {
 	const userTotals = userTotalsQuery.data ?? [];
 	const projectStats = projectStatsQuery.data ?? [];
 	const matrixData = matrixQuery.data ?? EMPTY_MATRIX;
-	const isLoading = userTotalsQuery.isFetching || projectStatsQuery.isFetching || matrixQuery.isFetching;
+	const isLoading =
+		userTotalsQuery.isFetching ||
+		projectStatsQuery.isFetching ||
+		matrixQuery.isFetching;
 
 	const handleApplyFilter = () => {
 		setAppliedDates(inputDates);
@@ -407,8 +476,22 @@ function ReportsPage() {
 			</div>
 
 			{/* Content */}
-			{tab === "users" && <UserTotalsTable data={userTotals} />}
-			{tab === "projects" && <ProjectTotalsTable data={projectStats} />}
+			{tab === "users" && (
+				<DataTable
+					columns={userTotalsColumns}
+					data={userTotals}
+					footer={<UserTotalsFooter data={userTotals} />}
+					emptyMessage="No user data for the selected date range."
+				/>
+			)}
+			{tab === "projects" && (
+				<DataTable
+					columns={projectStatsColumns}
+					data={projectStats}
+					footer={<ProjectTotalsFooter data={projectStats} />}
+					emptyMessage="No project data for the selected date range."
+				/>
+			)}
 			{tab === "matrix" && <MatrixTable data={matrixData} />}
 		</div>
 	);
