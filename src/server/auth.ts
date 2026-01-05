@@ -46,7 +46,13 @@ export async function verifyAuth(request: Request): Promise<AuthUser | null> {
 	const clerk = getClerkClient();
 
 	try {
-		const requestState = await clerk.authenticateRequest(request);
+		// Create a minimal request with just headers to avoid "ReadableStream already used" errors
+		// Clerk only needs headers (cookies, authorization) for auth verification
+		const authRequest = new Request(request.url, {
+			method: request.method,
+			headers: request.headers,
+		});
+		const requestState = await clerk.authenticateRequest(authRequest);
 
 		if (!requestState.isAuthenticated) {
 			return null;
