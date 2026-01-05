@@ -9,7 +9,7 @@ let db: Database | null = null;
  */
 export function getDb(): Database {
 	if (!db) {
-		db = new Database("goithol.db", { create: true, strict: true });
+		db = new Database("msl-timesheets.db", { create: true, strict: true });
 		// Enable WAL mode for better concurrent performance
 		db.run("PRAGMA journal_mode = WAL");
 		db.run("PRAGMA foreign_keys = ON");

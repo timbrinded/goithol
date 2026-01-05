@@ -13,6 +13,7 @@ export default function Header() {
 			<header className="md:hidden sticky top-0 z-40 px-6 py-4 flex items-center justify-between bg-white/70 backdrop-blur-md border-b border-white/20 shadow-[0_4px_30px_rgba(0,0,0,0.03)] transition-all duration-300">
 				<div className="flex items-center gap-4">
 					<button
+						type="button"
 						onClick={() => setIsMobileOpen(true)}
 						className="p-2 text-deep-ocean hover:bg-driftwood/30 rounded-full transition-colors active:scale-95 duration-200"
 						aria-label="Open menu"
@@ -20,7 +21,7 @@ export default function Header() {
 						<Menu size={24} strokeWidth={1.5} />
 					</button>
 					<h1 className="text-2xl font-display font-bold text-deep-ocean tracking-tight">
-						<Link to="/">Goithol</Link>
+						<Link to="/">MSL Timesheets</Link>
 					</h1>
 				</div>
 				<ClerkHeader />
@@ -28,9 +29,11 @@ export default function Header() {
 
 			{/* Mobile backdrop */}
 			{isMobileOpen && (
-				<div
-					className="md:hidden fixed inset-0 bg-deep-ocean/20 backdrop-blur-sm z-50 transition-opacity duration-300"
+				<button
+					type="button"
+					className="md:hidden fixed inset-0 bg-deep-ocean/20 backdrop-blur-sm z-50 transition-opacity duration-300 cursor-default"
 					onClick={() => setIsMobileOpen(false)}
+					aria-label="Close menu"
 				/>
 			)}
 
@@ -41,8 +44,9 @@ export default function Header() {
 				}`}
 			>
 				<div className="flex items-center justify-between p-6 border-b border-driftwood/50">
-					<h2 className="text-2xl font-display font-bold text-deep-ocean">Goithol</h2>
+					<h2 className="text-2xl font-display font-bold text-deep-ocean">MSL Timesheets</h2>
 					<button
+						type="button"
 						onClick={() => setIsMobileOpen(false)}
 						className="md:hidden p-2 text-slate-500 hover:bg-driftwood/30 rounded-full transition-colors active:scale-95 duration-200"
 						aria-label="Close menu"

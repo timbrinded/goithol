@@ -1,4 +1,4 @@
--- Goithol Timesheet Database Schema
+-- MSL Timesheets Database Schema
 -- Users synced from Clerk on first login
 
 CREATE TABLE IF NOT EXISTS users (
