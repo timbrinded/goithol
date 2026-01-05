@@ -64,7 +64,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 									<ErrorFallback error={error} onRetry={resetErrorBoundary} />
 								)}
 							>
-								<main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 min-h-[calc(100vh-80px)]">
+								<main className="md:ml-80 px-4 sm:px-6 lg:px-8 py-8 sm:py-12 min-h-screen">
 									{children}
 								</main>
 							</ErrorBoundary>

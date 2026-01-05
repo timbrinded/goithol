@@ -1,4 +1,4 @@
-# Goithol - Feature Status
+# GO IT Hol - Feature Status
 
 > Weekly timesheet management for small teams
 

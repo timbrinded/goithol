@@ -52,7 +52,7 @@ function ProductionLanding() {
 						<CalendarCheck className="h-10 w-10 text-sea-glass" strokeWidth={1.5} />
 					</div>
 					<h1 className="text-5xl md:text-6xl font-display font-bold text-deep-ocean tracking-tight">
-						Goithol
+						GO IT Hol
 					</h1>
 					<p className="text-xl md:text-2xl text-slate-500 font-light max-w-2xl mx-auto leading-relaxed">
 						Simple, tranquil time tracking. Submit your hours, track projects, 

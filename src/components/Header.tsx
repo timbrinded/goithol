@@ -5,14 +5,15 @@ import ClerkHeader from "../integrations/clerk/header-user.tsx";
 import { AdminNavLink } from "./AdminNavLink";
 
 export default function Header() {
-	const [isOpen, setIsOpen] = useState(false);
+	const [isMobileOpen, setIsMobileOpen] = useState(false);
 
 	return (
 		<>
-			<header className="sticky top-0 z-40 px-6 py-4 flex items-center justify-between bg-white/70 backdrop-blur-md border-b border-white/20 shadow-[0_4px_30px_rgba(0,0,0,0.03)] transition-all duration-300">
+			{/* Mobile header - only visible on small screens */}
+			<header className="md:hidden sticky top-0 z-40 px-6 py-4 flex items-center justify-between bg-white/70 backdrop-blur-md border-b border-white/20 shadow-[0_4px_30px_rgba(0,0,0,0.03)] transition-all duration-300">
 				<div className="flex items-center gap-4">
 					<button
-						onClick={() => setIsOpen(true)}
+						onClick={() => setIsMobileOpen(true)}
 						className="p-2 text-deep-ocean hover:bg-driftwood/30 rounded-full transition-colors active:scale-95 duration-200"
 						aria-label="Open menu"
 					>
@@ -22,33 +23,28 @@ export default function Header() {
 						<Link to="/">Goithol</Link>
 					</h1>
 				</div>
-				<div className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-					{/* Desktop "Quick Links" could go here if desired */}
-					<ClerkHeader />
-				</div>
-				<div className="md:hidden">
-					<ClerkHeader />
-				</div>
+				<ClerkHeader />
 			</header>
 
-			{/* Backdrop */}
-			{isOpen && (
-				<div 
-					className="fixed inset-0 bg-deep-ocean/20 backdrop-blur-sm z-50 transition-opacity duration-300"
-					onClick={() => setIsOpen(false)}
+			{/* Mobile backdrop */}
+			{isMobileOpen && (
+				<div
+					className="md:hidden fixed inset-0 bg-deep-ocean/20 backdrop-blur-sm z-50 transition-opacity duration-300"
+					onClick={() => setIsMobileOpen(false)}
 				/>
 			)}
 
+			{/* Sidebar - always visible on desktop, toggleable on mobile */}
 			<aside
-				className={`fixed top-0 left-0 h-full w-80 bg-sand text-deep-ocean shadow-2xl z-50 transform transition-transform duration-500 ease-out flex flex-col border-r border-white/50 ${
-					isOpen ? "translate-x-0" : "-translate-x-full"
+				className={`fixed top-0 left-0 h-full w-80 bg-sand text-deep-ocean shadow-2xl z-50 transform transition-transform duration-500 ease-out flex flex-col border-r border-white/50 md:translate-x-0 ${
+					isMobileOpen ? "translate-x-0" : "-translate-x-full"
 				}`}
 			>
 				<div className="flex items-center justify-between p-6 border-b border-driftwood/50">
-					<h2 className="text-2xl font-display font-bold text-deep-ocean">Navigation</h2>
+					<h2 className="text-2xl font-display font-bold text-deep-ocean">Goithol</h2>
 					<button
-						onClick={() => setIsOpen(false)}
-						className="p-2 text-slate-500 hover:bg-driftwood/30 rounded-full transition-colors active:scale-95 duration-200"
+						onClick={() => setIsMobileOpen(false)}
+						className="md:hidden p-2 text-slate-500 hover:bg-driftwood/30 rounded-full transition-colors active:scale-95 duration-200"
 						aria-label="Close menu"
 					>
 						<X size={24} strokeWidth={1.5} />
@@ -58,7 +54,7 @@ export default function Header() {
 				<nav className="flex-1 p-6 overflow-y-auto space-y-2">
 					<Link
 						to="/"
-						onClick={() => setIsOpen(false)}
+						onClick={() => setIsMobileOpen(false)}
 						className="flex items-center gap-4 p-4 rounded-2xl hover:bg-white/80 transition-all duration-300 group"
 						activeProps={{
 							className:
@@ -78,7 +74,7 @@ export default function Header() {
 
 					<Link
 						to="/timesheet"
-						onClick={() => setIsOpen(false)}
+						onClick={() => setIsMobileOpen(false)}
 						className="flex items-center gap-4 p-4 rounded-2xl hover:bg-white/80 transition-all duration-300 group"
 						activeProps={{
 							className:
@@ -91,7 +87,7 @@ export default function Header() {
 
 					<Link
 						to="/history"
-						onClick={() => setIsOpen(false)}
+						onClick={() => setIsMobileOpen(false)}
 						className="flex items-center gap-4 p-4 rounded-2xl hover:bg-white/80 transition-all duration-300 group"
 						activeProps={{
 							className:
@@ -104,8 +100,13 @@ export default function Header() {
 
 					<div className="border-t border-driftwood/50 my-4" />
 
-					<AdminNavLink onNavigate={() => setIsOpen(false)} />
+					<AdminNavLink onNavigate={() => setIsMobileOpen(false)} />
 				</nav>
+
+				{/* User section at bottom of sidebar */}
+				<div className="p-4 border-t border-driftwood/50">
+					<ClerkHeader />
+				</div>
 			</aside>
 		</>
 	);
